@@ -223,4 +223,42 @@
 
     <string name="soon_title">Segera hadir</string>
     <string name="soon_desc">Suggestion strip, prediksi kata, autocorrect, saran emoji, riwayat clipboard, dan swipe typing menyusul di tahap berikutnya.</string>
+
+    <!-- Layar AI -->
+    <string name="title_ai">AI</string>
+    <string name="sub_ai">Hubungkan keyboard ke AI memakai endpoint dan API key milikmu sendiri.</string>
+    <string name="btn_add_ai">+ Tambah AI</string>
+    <string name="ai_empty">Belum ada AI tersambung. Tambahkan endpoint dan API key untuk mulai pakai Tanya AI.</string>
+    <string name="ai_active_pill">Aktif</string>
+    <string name="ai_row_desc_fmt">%1$s • %2$s</string>
+    <string name="ai_row_desc_no_model">%1$s</string>
+    <string name="toast_ai_activated">%1$s diaktifkan</string>
+    <string name="cd_edit">Ubah</string>
+    <string name="dialog_ai_delete_title">Hapus AI ini?</string>
+    <string name="dialog_ai_delete_message">Nama, API key, dan pengaturan AI ini akan dihapus dari ZekuBoard.</string>
+    <string name="toast_ai_deleted">AI dihapus</string>
+
+    <!-- Form tambah/ubah AI -->
+    <string name="ai_form_title_add">Tambah AI</string>
+    <string name="ai_form_title_edit">Ubah AI</string>
+    <string name="ai_form_name_label">Nama AI</string>
+    <string name="ai_form_name_hint">Misal: GPT Kerja</string>
+    <string name="ai_form_key_label">API Key</string>
+    <string name="ai_form_key_hint">Kunci API dari penyedia AI</string>
+    <string name="ai_form_endpoint_label">Endpoint</string>
+    <string name="ai_form_endpoint_hint">Alamat URL endpoint AI</string>
+    <string name="ai_form_model_label">Nama model</string>
+    <string name="ai_form_model_hint">Misal: gpt-4o-mini (opsional)</string>
+    <string name="ai_form_prompt_label">Instruksi bawaan</string>
+    <string name="ai_form_prompt_hint">Contoh: jawab singkat dan dalam Bahasa Indonesia (opsional)</string>
+    <string name="ai_form_required">Nama, API key, dan endpoint wajib diisi</string>
+    <string name="toast_ai_saved">AI tersimpan</string>
+
+    <!-- Cek penggunaan -->
+    <string name="btn_check_usage">Cek penggunaan</string>
+    <string name="dialog_usage_title">Pemakaian AI</string>
+    <string name="usage_row_fmt">%1$s: %2$d kali</string>
+    <string name="usage_total_fmt">Total semua AI: %1$d kali</string>
+    <string name="usage_empty">Belum ada AI tersimpan. Tambahkan AI dulu untuk mulai menghitung pemakaian.</string>
+    <string name="btn_close">Tutup</string>
 </resources>

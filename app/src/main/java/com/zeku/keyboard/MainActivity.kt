@@ -8,11 +8,16 @@ import android.provider.Settings
 import android.transition.TransitionManager
 import android.view.View
 import android.view.inputmethod.InputMethodManager
+import android.widget.ImageButton
 import android.widget.ImageView
+import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.content.ContextCompat
+import java.net.URI
 
 class MainActivity : AppCompatActivity() {
 
@@ -23,6 +28,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var screenHome: View
     private lateinit var screenTheme: View
     private lateinit var screenShortcut: View
+    private lateinit var screenAi: View
 
     private lateinit var navPill: View
     private lateinit var navHome: View
@@ -34,6 +40,14 @@ class MainActivity : AppCompatActivity() {
     private lateinit var navShortcut: View
     private lateinit var navShortcutIcon: ImageView
     private lateinit var navShortcutLabel: TextView
+    private lateinit var navAi: View
+    private lateinit var navAiIcon: ImageView
+    private lateinit var navAiLabel: TextView
+
+    private lateinit var aiBtnAdd: View
+    private lateinit var aiBtnUsage: View
+    private lateinit var aiListContainer: LinearLayout
+    private lateinit var aiEmpty: View
 
     private lateinit var statusDesc: TextView
     private lateinit var statusPill: TextView
@@ -65,6 +79,7 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         refreshStatus()
+        if (currentTab == TAB_AI) renderAiList()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -77,6 +92,7 @@ class MainActivity : AppCompatActivity() {
         screenHome = findViewById(R.id.screenHome)
         screenTheme = findViewById(R.id.screenTheme)
         screenShortcut = findViewById(R.id.screenShortcut)
+        screenAi = findViewById(R.id.screenAi)
 
         navPill = findViewById(R.id.navPill)
         navHome = findViewById(R.id.navHome)
@@ -88,6 +104,14 @@ class MainActivity : AppCompatActivity() {
         navShortcut = findViewById(R.id.navShortcut)
         navShortcutIcon = findViewById(R.id.navShortcutIcon)
         navShortcutLabel = findViewById(R.id.navShortcutLabel)
+        navAi = findViewById(R.id.navAi)
+        navAiIcon = findViewById(R.id.navAiIcon)
+        navAiLabel = findViewById(R.id.navAiLabel)
+
+        aiBtnAdd = findViewById(R.id.aiBtnAdd)
+        aiBtnUsage = findViewById(R.id.aiBtnUsage)
+        aiListContainer = findViewById(R.id.aiListContainer)
+        aiEmpty = findViewById(R.id.aiEmpty)
 
         statusDesc = findViewById(R.id.statusDesc)
         statusPill = findViewById(R.id.statusPill)
@@ -111,6 +135,12 @@ class MainActivity : AppCompatActivity() {
         navHome.setOnClickListener { selectTab(TAB_HOME, true) }
         navTheme.setOnClickListener { selectTab(TAB_THEME, true) }
         navShortcut.setOnClickListener { selectTab(TAB_SHORTCUT, true) }
+        navAi.setOnClickListener { selectTab(TAB_AI, true) }
+
+        aiBtnAdd.setOnClickListener {
+            startActivity(Intent(this, AddAiActivity::class.java))
+        }
+        aiBtnUsage.setOnClickListener { showUsageDialog() }
 
         btnStep1.setOnClickListener {
             startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
@@ -151,13 +181,16 @@ class MainActivity : AppCompatActivity() {
         val home = tab == TAB_HOME
         val theme = tab == TAB_THEME
         val shortcut = tab == TAB_SHORTCUT
+        val ai = tab == TAB_AI
         screenHome.visibility = if (home) View.VISIBLE else View.GONE
         screenTheme.visibility = if (theme) View.VISIBLE else View.GONE
         screenShortcut.visibility = if (shortcut) View.VISIBLE else View.GONE
+        screenAi.visibility = if (ai) View.VISIBLE else View.GONE
         tvTitle.setText(
             when (tab) {
                 TAB_THEME -> R.string.title_theme
                 TAB_SHORTCUT -> R.string.title_shortcut
+                TAB_AI -> R.string.title_ai
                 else -> R.string.app_name
             }
         )
@@ -165,6 +198,9 @@ class MainActivity : AppCompatActivity() {
         styleNavItem(navHome, navHomeIcon, navHomeLabel, home)
         styleNavItem(navTheme, navThemeIcon, navThemeLabel, theme)
         styleNavItem(navShortcut, navShortcutIcon, navShortcutLabel, shortcut)
+        styleNavItem(navAi, navAiIcon, navAiLabel, ai)
+
+        if (ai) renderAiList()
     }
 
     private fun styleNavItem(item: View, icon: ImageView, label: TextView, active: Boolean) {
@@ -202,6 +238,94 @@ class MainActivity : AppCompatActivity() {
 
     private fun optionBackground(selected: Boolean): Int =
         if (selected) R.drawable.bg_opt_selected else R.drawable.bg_opt
+
+    // -------------------------------------------------------------------- AI
+
+    private fun renderAiList() {
+        AiConnectionStore.loadAsync(this) {
+            aiListContainer.removeAllViews()
+            val list = AiConnectionStore.connections()
+            val activeId = AiConnectionStore.active()?.id
+            aiEmpty.visibility = if (list.isEmpty()) View.VISIBLE else View.GONE
+
+            for (conn in list) {
+                val row = layoutInflater.inflate(R.layout.item_ai_connection, aiListContainer, false)
+                val name = row.findViewById<TextView>(R.id.aiRowName)
+                val pill = row.findViewById<TextView>(R.id.aiRowActivePill)
+                val desc = row.findViewById<TextView>(R.id.aiRowDesc)
+                val edit = row.findViewById<ImageButton>(R.id.aiRowEdit)
+                val delete = row.findViewById<ImageButton>(R.id.aiRowDelete)
+
+                name.text = conn.name
+                val isActive = conn.id == activeId
+                pill.visibility = if (isActive) View.VISIBLE else View.GONE
+                desc.text = if (conn.model.isNotEmpty()) {
+                    getString(R.string.ai_row_desc_fmt, conn.model, endpointHost(conn.endpoint))
+                } else {
+                    getString(R.string.ai_row_desc_no_model, endpointHost(conn.endpoint))
+                }
+
+                row.setOnClickListener {
+                    if (!isActive) {
+                        AiConnectionStore.setActive(conn.id)
+                        AiConnectionStore.flush()
+                        Toast.makeText(this, getString(R.string.toast_ai_activated, conn.name), Toast.LENGTH_SHORT).show()
+                        renderAiList()
+                    }
+                }
+                edit.setOnClickListener {
+                    startActivity(Intent(this, AddAiActivity::class.java).putExtra(AddAiActivity.EXTRA_ID, conn.id))
+                }
+                delete.setOnClickListener { confirmDeleteAi(conn) }
+
+                aiListContainer.addView(row)
+            }
+        }
+    }
+
+    private fun confirmDeleteAi(conn: AiConnection) {
+        AlertDialog.Builder(this)
+            .setTitle(R.string.dialog_ai_delete_title)
+            .setMessage(R.string.dialog_ai_delete_message)
+            .setPositiveButton(R.string.btn_delete) { _, _ ->
+                AiConnectionStore.delete(conn.id)
+                AiConnectionStore.flush()
+                Toast.makeText(this, R.string.toast_ai_deleted, Toast.LENGTH_SHORT).show()
+                renderAiList()
+            }
+            .setNegativeButton(R.string.btn_cancel, null)
+            .show()
+    }
+
+    /** Alamat endpoint dipendekkan jadi host saja (tanpa path/query) untuk pratinjau baris. */
+    private fun endpointHost(endpoint: String): String {
+        return try {
+            val uri = URI(endpoint)
+            uri.host ?: endpoint
+        } catch (e: Exception) {
+            endpoint
+        }
+    }
+
+    /** Dialog "Cek penggunaan": berapa kali tiap AI dipakai di aplikasi ini, plus total gabungan. */
+    private fun showUsageDialog() {
+        AiConnectionStore.loadAsync(this) {
+            val list = AiConnectionStore.connections()
+            val message = if (list.isEmpty()) {
+                getString(R.string.usage_empty)
+            } else {
+                val lines = list.joinToString("\n") { conn ->
+                    getString(R.string.usage_row_fmt, conn.name, conn.usageCount)
+                }
+                lines + "\n\n" + getString(R.string.usage_total_fmt, AiConnectionStore.totalUsage())
+            }
+            AlertDialog.Builder(this)
+                .setTitle(R.string.dialog_usage_title)
+                .setMessage(message)
+                .setPositiveButton(R.string.btn_close, null)
+                .show()
+        }
+    }
 
     // ----------------------------------------------------------------- Status
 
@@ -255,6 +379,7 @@ class MainActivity : AppCompatActivity() {
         private const val TAB_HOME = 0
         private const val TAB_THEME = 1
         private const val TAB_SHORTCUT = 2
+        private const val TAB_AI = 3
         private const val STATE_TAB = "state_tab"
     }
 }

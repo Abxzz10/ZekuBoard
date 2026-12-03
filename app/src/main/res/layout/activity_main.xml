@@ -561,6 +561,68 @@
                     android:text="@string/sub_shortcut" />
             </LinearLayout>
         </ScrollView>
+
+        <!-- Layar AI -->
+        <ScrollView
+            android:id="@+id/screenAi"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:fillViewport="true"
+            android:scrollbars="none"
+            android:visibility="gone">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:paddingHorizontal="16dp"
+                android:paddingTop="8dp"
+                android:paddingBottom="16dp">
+
+                <TextView
+                    style="@style/ZekuSub"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="4dp"
+                    android:layout_marginBottom="14dp"
+                    android:text="@string/sub_ai" />
+
+                <TextView
+                    android:id="@+id/aiBtnAdd"
+                    style="@style/ZekuBtn"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/btn_add_ai" />
+
+                <TextView
+                    android:id="@+id/aiBtnUsage"
+                    style="@style/ZekuBtn"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:layout_marginBottom="14dp"
+                    android:background="@drawable/bg_btn_done"
+                    android:text="@string/btn_check_usage"
+                    android:textColor="@color/fg" />
+
+                <!-- Diisi dari kode (MainActivity) dengan item_ai_connection untuk tiap koneksi -->
+                <LinearLayout
+                    android:id="@+id/aiListContainer"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical" />
+
+                <TextView
+                    android:id="@+id/aiEmpty"
+                    style="@style/ZekuDesc"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:gravity="center"
+                    android:text="@string/ai_empty"
+                    android:visibility="gone" />
+            </LinearLayout>
+        </ScrollView>
     </FrameLayout>
 
     <!-- Navigasi pil melayang -->
@@ -668,6 +730,36 @@
                     android:layout_marginStart="8dp"
                     android:paddingEnd="4dp"
                     android:text="@string/title_shortcut"
+                    android:textColor="@color/fg"
+                    android:textSize="13sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/navAi"
+                android:layout_width="wrap_content"
+                android:layout_height="48dp"
+                android:layout_marginStart="4dp"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:minWidth="48dp"
+                android:orientation="horizontal"
+                android:paddingHorizontal="12dp">
+
+                <ImageView
+                    android:id="@+id/navAiIcon"
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_ai" />
+
+                <TextView
+                    android:id="@+id/navAiLabel"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:paddingEnd="4dp"
+                    android:text="@string/title_ai"
                     android:textColor="@color/fg"
                     android:textSize="13sp" />
             </LinearLayout>

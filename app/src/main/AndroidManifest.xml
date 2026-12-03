@@ -50,6 +50,12 @@
             android:theme="@style/Theme.ZekuBoard.AddClip"
             android:windowSoftInputMode="stateVisible|adjustResize" />
 
+        <!-- Tambah/ubah satu koneksi AI (nama, API key, endpoint, model, instruksi bawaan) -->
+        <activity
+            android:name=".AddAiActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
         <!-- Layar tanpa tampilan untuk meminta izin akses foto dari keyboard -->
         <activity
             android:name=".ScreenshotAccessActivity"
