@@ -158,6 +158,11 @@ class ZekuIME : InputMethodService(), ZekuKeyboardView.Listener {
             keyboardView?.translateType(text)
             return
         }
+        // Mode Tanya AI: ketikan masuk ke kolom tanya di keyboard, bukan ke aplikasi.
+        if (keyboardView?.aiActive == true) {
+            keyboardView?.aiType(text)
+            return
+        }
         // Spasi atau tanda baca menutup sebuah kata: catat kata itu sebelum teks baru masuk.
         if (isWordBoundary(text)) learnWordBeforeCursor()
         currentInputConnection?.commitText(text, 1)
@@ -188,6 +193,10 @@ class ZekuIME : InputMethodService(), ZekuKeyboardView.Listener {
             keyboardView?.translateBackspace()
             return
         }
+        if (keyboardView?.aiActive == true) {
+            keyboardView?.aiBackspace()
+            return
+        }
         // Event tombol DEL paling kompatibel: menghapus pilihan teks atau satu karakter.
         sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL)
         refreshAutoShift()
@@ -197,6 +206,10 @@ class ZekuIME : InputMethodService(), ZekuKeyboardView.Listener {
     override fun onKeyEnter() {
         if (keyboardView?.translateActive == true) {
             keyboardView?.translateRun()
+            return
+        }
+        if (keyboardView?.aiActive == true) {
+            keyboardView?.aiSend()
             return
         }
         val ic = currentInputConnection ?: return
@@ -223,7 +236,7 @@ class ZekuIME : InputMethodService(), ZekuKeyboardView.Listener {
      * batas awal dan akhir teks, jadi kursor tidak bisa keluar dari teks.
      */
     override fun onCursorMove(steps: Int, extend: Boolean) {
-        if (keyboardView?.translateActive == true) return
+        if (keyboardView?.translateActive == true || keyboardView?.aiActive == true) return
         val ic = currentInputConnection
         if (steps == 0 || ic == null) return
         val key = if (steps < 0) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT
@@ -238,7 +251,7 @@ class ZekuIME : InputMethodService(), ZekuKeyboardView.Listener {
     // ------------------------------------------------------ Gestur Shift + hapus
 
     override fun onSelectBegin(): Boolean {
-        if (keyboardView?.translateActive == true) return false
+        if (keyboardView?.translateActive == true || keyboardView?.aiActive == true) return false
         session = null
         val ic = currentInputConnection ?: return false
         val pos = cursorPosition(ic)
@@ -258,7 +271,7 @@ class ZekuIME : InputMethodService(), ZekuKeyboardView.Listener {
     }
 
     override fun onSelectChange(chars: Int) {
-        if (keyboardView?.translateActive == true) return
+        if (keyboardView?.translateActive == true || keyboardView?.aiActive == true) return
         val s = session ?: return
         val ic = currentInputConnection ?: return
 
@@ -298,7 +311,7 @@ class ZekuIME : InputMethodService(), ZekuKeyboardView.Listener {
     }
 
     override fun onSelectCommit() {
-        if (keyboardView?.translateActive == true) return
+        if (keyboardView?.translateActive == true || keyboardView?.aiActive == true) return
         val s = session ?: return
         session = null
         val ic = currentInputConnection ?: return
@@ -316,7 +329,7 @@ class ZekuIME : InputMethodService(), ZekuKeyboardView.Listener {
     }
 
     override fun onSelectCancel() {
-        if (keyboardView?.translateActive == true) return
+        if (keyboardView?.translateActive == true || keyboardView?.aiActive == true) return
         val s = session ?: return
         session = null
         currentInputConnection?.setSelection(s.anchor, s.anchor)

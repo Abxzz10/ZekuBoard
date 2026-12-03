@@ -268,6 +268,27 @@ class ZekuKeyboardView(context: Context) : View(context) {
     private var trPicking = 0
     private var trPickScroll = 0f
     private var trDownloaded: Set<String> = setOf(TranslationHelper.ENGLISH)
+
+    // Panel Tanya AI (alat kelima di bilah Tools): pertanyaan dikirim ke endpoint AI pilihan pengguna.
+    private var aiOpen = false
+
+    /** 0 = ketik pertanyaan (tombol qwerty aktif), 1 = memilih AI, 2 = menampilkan balasan. */
+    private var aiMode = 0
+    private val aiInput = StringBuilder()
+    private var aiCardH = 0f
+    private var aiPointer = -1
+    private var aiTarget = -1
+    private var aiDownY = 0f
+    private var aiLastX = 0f
+    private var aiLastY = 0f
+    private var aiScrolling = false
+    private var aiState = AI_IDLE
+    private var aiOutput = ""
+    private var aiErrorMessage = ""
+    private var aiRequestId = 0
+    private var aiListScroll = 0f
+    private var aiConnections: List<AiConnection> = emptyList()
+    private var aiActiveId: Long = 0L
     private val editRepeatRunnable = object : Runnable {
         override fun run() {
             val action = editActionFor(editDownButton) ?: return
@@ -500,10 +521,18 @@ class ZekuKeyboardView(context: Context) : View(context) {
         if (trOpen) {
             // Terjemahan: kartu hasil dan kartu ketik di atas bilah bahasa; tombol tetap qwerty di bawahnya.
             trCardH = dp(if (landscape) 36f else 46f)
+            aiCardH = 0f
             barH = dp(44f)
             topExtra = trAreaHeight() + barH
+        } else if (aiOpen) {
+            // Tanya AI: kolom ketik pertanyaan di atas bilah ganti-AI; tombol qwerty tetap di bawahnya.
+            trCardH = 0f
+            aiCardH = dp(if (landscape) 36f else 46f)
+            barH = dp(44f)
+            topExtra = aiAreaHeight() + barH
         } else {
             trCardH = 0f
+            aiCardH = 0f
             barH = if (toolsOn || suggestOn) dp(if (landscape) 32f else 40f) else 0f
             topExtra = barH
         }
@@ -575,13 +604,24 @@ class ZekuKeyboardView(context: Context) : View(context) {
             drawEditPanel(canvas)
             return
         }
-        if (trOpen) drawTranslateArea(canvas) else drawTopBars(canvas)
-        if (trOpen && trPicking != 0) {
-            // Memilih bahasa: daftar bahasa menggantikan tombol sementara.
-            drawLanguagePicker(canvas)
-        } else {
-            for (box in boxes) drawKey(canvas, box)
-            previewBox?.let { drawPreview(canvas, it) }
+        when {
+            trOpen -> drawTranslateArea(canvas)
+            aiOpen -> drawAiArea(canvas)
+            else -> drawTopBars(canvas)
+        }
+        when {
+            trOpen && trPicking != 0 -> {
+                // Memilih bahasa: daftar bahasa menggantikan tombol sementara.
+                drawLanguagePicker(canvas)
+            }
+            aiOpen && aiMode != 0 -> {
+                // Memilih AI atau menampilkan balasan: menggantikan tombol qwerty sementara.
+                drawAiPanel(canvas)
+            }
+            else -> {
+                for (box in boxes) drawKey(canvas, box)
+                previewBox?.let { drawPreview(canvas, it) }
+            }
         }
         if (resizeOpen) drawResizeOverlay(canvas)
     }
@@ -598,7 +638,7 @@ class ZekuKeyboardView(context: Context) : View(context) {
 
     /** Isi bilah atas yang sedang tampil, atau null bila Tools dan kolom saran sama-sama mati. */
     private fun activeTopBar(): TopBarMode? = when {
-        trOpen -> null
+        trOpen || aiOpen -> null
         toolsOn && suggestOn -> topMode
         toolsOn -> TopBarMode.TOOLS
         suggestOn -> TopBarMode.SUGGEST
@@ -642,6 +682,7 @@ class ZekuKeyboardView(context: Context) : View(context) {
         1 -> if (cursorToolOn) R.drawable.ic_kb_cursor else null
         2 -> R.drawable.ic_kb_resize
         3 -> R.drawable.ic_kb_translate
+        4 -> R.drawable.ic_kb_ai
         else -> null
     }
 
@@ -663,6 +704,7 @@ class ZekuKeyboardView(context: Context) : View(context) {
             1 -> openEdit()
             2 -> openResize()
             3 -> openTranslate()
+            4 -> openAi()
         }
     }
 
@@ -877,6 +919,11 @@ class ZekuKeyboardView(context: Context) : View(context) {
             trDown(id, x, y)
             return
         }
+        // Tanya AI: kartu ketik, bilah ganti-AI, daftar AI, dan balasan menangkap sentuhan.
+        if (aiOpen && (y < topExtra || aiMode != 0)) {
+            aiDown(id, x, y)
+            return
+        }
         // Sentuhan di bilah atas: hanya kotak saran yang bereaksi, tidak pernah tombol huruf.
         if (y < topExtra) {
             if (barPointer < 0 && toolPointer < 0) {
@@ -929,6 +976,10 @@ class ZekuKeyboardView(context: Context) : View(context) {
             trMove(x, y)
             return
         }
+        if (id == aiPointer) {
+            aiMove(x, y)
+            return
+        }
         if (id == toolPointer) {
             val inside = toolSlotAt(x, y) == toolDownSlot
             if (inside != toolPressed) {
@@ -971,6 +1022,10 @@ class ZekuKeyboardView(context: Context) : View(context) {
     private fun handleUp(id: Int) {
         if (id == trPointer) {
             trUp()
+            return
+        }
+        if (id == aiPointer) {
+            aiUp()
             return
         }
         if (id == toolPointer) {
@@ -1055,6 +1110,9 @@ class ZekuKeyboardView(context: Context) : View(context) {
         trPointer = -1
         trTarget = -1
         trScrolling = false
+        aiPointer = -1
+        aiTarget = -1
+        aiScrolling = false
         previewBox = null
         previewPointer = -1
     }
@@ -1144,6 +1202,7 @@ class ZekuKeyboardView(context: Context) : View(context) {
         if (emojiOpen) return
         closeResize()
         closeTranslate()
+        closeAi()
         closeClipboard()
         closeEdit()
         cancelTouches()
@@ -1481,6 +1540,7 @@ class ZekuKeyboardView(context: Context) : View(context) {
         if (clipOpen) return
         closeResize()
         closeTranslate()
+        closeAi()
         closeEmoji()
         closeEdit()
         cancelTouches()
@@ -2254,6 +2314,7 @@ class ZekuKeyboardView(context: Context) : View(context) {
         if (editOpen || !cursorToolOn) return
         closeResize()
         closeTranslate()
+        closeAi()
         closeEmoji()
         closeClipboard()
         cancelTouches()
@@ -2525,6 +2586,7 @@ class ZekuKeyboardView(context: Context) : View(context) {
     private fun openResize() {
         if (resizeOpen) return
         closeTranslate()
+        closeAi()
         closeEmoji()
         closeClipboard()
         closeEdit()
@@ -3261,6 +3323,355 @@ class ZekuKeyboardView(context: Context) : View(context) {
         }
     }
 
+    // ----------------------------------------------------------------- Tanya AI
+
+    /** Mode Tanya AI menyala: ketikan masuk ke kolom tanya di keyboard, bukan ke aplikasi. */
+    val aiActive: Boolean
+        get() = aiOpen
+
+    private fun aiActiveConn(): AiConnection? = aiConnections.firstOrNull { it.id == aiActiveId }
+
+    private fun aiAreaHeight(): Float = aiCardH + dp(8f)
+
+    private fun openAi() {
+        if (aiOpen) return
+        closeResize()
+        closeEmoji()
+        closeClipboard()
+        closeEdit()
+        closeTranslate()
+        cancelTouches()
+        aiInput.setLength(0)
+        aiMode = 0
+        aiState = AI_IDLE
+        aiOutput = ""
+        aiErrorMessage = ""
+        aiRequestId++
+        aiListScroll = 0f
+        aiOpen = true
+        AiConnectionStore.loadAsync(context) {
+            aiConnections = AiConnectionStore.connections()
+            aiActiveId = AiConnectionStore.active()?.id ?: 0L
+            if (aiOpen) invalidate()
+        }
+        requestLayout()
+        invalidate()
+    }
+
+    /** Tutup mode Tanya AI: kolom tanya dikosongkan dan keyboard kembali seperti biasa. */
+    fun closeAi() {
+        if (!aiOpen) return
+        aiOpen = false
+        aiMode = 0
+        aiRequestId++
+        aiInput.setLength(0)
+        aiPointer = -1
+        aiTarget = -1
+        aiScrolling = false
+        requestLayout()
+        invalidate()
+    }
+
+    /** Huruf yang diketik di keyboard saat mode Tanya AI (hanya berlaku saat sedang mengetik pertanyaan). */
+    fun aiType(text: String) {
+        if (!aiOpen || aiMode != 0 || aiInput.length + text.length > MAX_AI_CHARS) return
+        aiInput.append(text)
+        invalidate()
+    }
+
+    /** Hapus satu karakter terakhir di kolom tanya. */
+    fun aiBackspace() {
+        if (!aiOpen || aiMode != 0 || aiInput.isEmpty()) return
+        aiInput.setLength(aiInput.length - Character.charCount(Character.codePointBefore(aiInput, aiInput.length)))
+        invalidate()
+    }
+
+    /** Kirim pertanyaan (juga dipakai tombol Enter keyboard). */
+    fun aiSend() {
+        if (aiOpen) aiRun()
+    }
+
+    private class AiGeo(val input: RectF, val send: RectF, val back: RectF, val switchAi: RectF)
+
+    /** Susunan: kartu ketik (tombol kirim di paling kanan), lalu bilah kembali + ganti AI, lalu qwerty. */
+    private fun aiGeo(): AiGeo {
+        val margin = dp(8f)
+        val gap = dp(4f)
+        val input = RectF(margin, gap, width - margin, gap + aiCardH)
+        val button = aiCardH - dp(8f)
+        val send = RectF(
+            input.right - dp(4f) - button, input.centerY() - button / 2f,
+            input.right - dp(4f), input.centerY() + button / 2f
+        )
+
+        val barTop = aiAreaHeight() + dp(2f)
+        val barBottom = aiAreaHeight() + barH - dp(2f)
+        val size = barBottom - barTop
+        val back = RectF(margin, barTop, margin + size, barBottom)
+        val switchAi = RectF(back.right + gap, barTop, width - margin, barBottom)
+        return AiGeo(input, send, back, switchAi)
+    }
+
+    private fun drawAiArea(canvas: Canvas) {
+        val g = aiGeo()
+        val pressedTarget = if (aiPointer >= 0) aiTarget else -1
+
+        // Kartu ketik: pertanyaan yang diketik di keyboard, tombol kirim di paling kanan.
+        fillPaint.color = palette.key
+        canvas.drawRoundRect(g.input, radius, radius, fillPaint)
+        val canSend = aiInput.isNotBlank() && aiState != AI_BUSY
+        fillPaint.color = if (pressedTarget == AI_T_SEND) palette.keyPressed else palette.text
+        fillPaint.alpha = if (canSend) 255 else 80
+        canvas.drawRoundRect(g.send, radius, radius, fillPaint)
+        fillPaint.alpha = 255
+        drawIconAt(
+            canvas, g.send.centerX(), g.send.centerY(), R.drawable.ic_kb_enter,
+            g.send.width() * 0.5f, if (canSend) 255 else 120, palette.key
+        )
+        drawAiInputText(canvas, RectF(g.input.left + dp(12f), g.input.top + dp(4f), g.send.left - dp(8f), g.input.bottom - dp(4f)))
+
+        // Bilah bawah: kembali, ganti AI (nama AI aktif, atau ajakan menambah AI bila belum ada).
+        drawToolBarButton(canvas, g.back, R.drawable.ic_kb_back, true, pressedTarget == AI_T_BACK)
+        val conn = aiActiveConn()
+        val label = conn?.name ?: context.getString(R.string.ai_pick_label)
+        drawLanguageChip(canvas, g.switchAi, label, aiMode == 1, pressedTarget == AI_T_SWITCH)
+    }
+
+    /** Pertanyaan yang diketik: bagian paling akhir selalu terlihat, dengan garis kursor di ujungnya. */
+    private fun drawAiInputText(canvas: Canvas, box: RectF) {
+        if (box.width() < 4f || box.height() < 1f) return
+        if (aiInput.isEmpty()) {
+            drawTextBlock(canvas, context.getString(R.string.ai_input_hint), box, 14f, 140, false)
+            fillPaint.color = palette.text
+            canvas.drawRect(box.left, box.centerY() - dp(9f), box.left + dp(1.5f), box.centerY() + dp(9f), fillPaint)
+            return
+        }
+        clipTextPaint.textSize = dp(15f)
+        clipTextPaint.color = palette.text
+        clipTextPaint.alpha = 255
+        val text = aiInput.toString()
+        val w = (box.width() - dp(4f)).toInt().coerceAtLeast(1)
+        val layout = StaticLayout.Builder.obtain(text, 0, text.length, clipTextPaint, w).build()
+        canvas.save()
+        canvas.clipRect(box)
+        val dy = if (layout.height > box.height()) box.height() - layout.height else (box.height() - layout.height) / 2f
+        canvas.translate(box.left, box.top + dy)
+        layout.draw(canvas)
+        val last = layout.lineCount - 1
+        val caretX = layout.getLineRight(last) + dp(1f)
+        fillPaint.color = palette.text
+        canvas.drawRect(caretX, layout.getLineTop(last).toFloat(), caretX + dp(1.5f), layout.getLineBottom(last).toFloat(), fillPaint)
+        canvas.restore()
+    }
+
+    private fun aiRowHeight(): Float = dp(48f)
+
+    private fun aiListScrollMax(): Float =
+        max(0f, aiConnections.size * aiRowHeight() - (height - bottomPad - topExtra))
+
+    /** Menggantikan area tombol qwerty: daftar AI tersimpan (mode 1), atau balasan AI (mode 2). */
+    private fun drawAiPanel(canvas: Canvas) {
+        when (aiMode) {
+            1 -> drawAiList(canvas)
+            2 -> drawAiOutput(canvas)
+        }
+    }
+
+    private fun drawAiList(canvas: Canvas) {
+        val margin = dp(8f)
+        val top = topExtra
+        val area = RectF(margin, top, width - margin, height - bottomPad)
+        fillPaint.color = palette.key
+        canvas.drawRoundRect(area, radius, radius, fillPaint)
+
+        if (aiConnections.isEmpty()) {
+            drawTextBlock(canvas, context.getString(R.string.ai_none_saved), RectF(area.left + dp(16f), area.top, area.right - dp(16f), area.bottom), 14f, 170, false)
+            return
+        }
+
+        val rowH = aiRowHeight()
+        val first = (aiListScroll / rowH).toInt().coerceAtLeast(0)
+        val last = minOf(aiConnections.size - 1, ((aiListScroll + area.height()) / rowH).toInt())
+        val pressedTarget = if (aiPointer >= 0) aiTarget else -1
+
+        canvas.save()
+        canvas.clipRect(area)
+        for (i in first..last) {
+            val conn = aiConnections[i]
+            val rowTop = top + i * rowH - aiListScroll
+            val row = RectF(area.left, rowTop, area.right, rowTop + rowH)
+            val selected = conn.id == aiActiveId
+            if (selected || pressedTarget == AI_T_ROW + i) {
+                fillPaint.color = palette.keyPressed
+                canvas.drawRect(row, fillPaint)
+            }
+
+            headerPaint.textSize = dp(15f)
+            headerPaint.color = palette.text
+            headerPaint.alpha = 255
+            val nameY = row.centerY() - (headerPaint.ascent() + headerPaint.descent()) / 2f
+            canvas.drawText(conn.name, row.left + dp(16f), nameY, headerPaint)
+
+            if (selected) {
+                drawIconAt(canvas, row.right - dp(24f), row.centerY(), R.drawable.ic_kb_check, dp(18f), 255, palette.text)
+            }
+            strokePaint.color = (palette.text and 0x00FFFFFF) or (0x26 shl 24)
+            strokePaint.strokeWidth = dp(1f)
+            canvas.drawLine(row.left + dp(16f), row.bottom, row.right - dp(16f), row.bottom, strokePaint)
+        }
+        canvas.restore()
+    }
+
+    /** Balasan AI (atau pesan proses/galat), menggantikan tombol qwerty. Diketuk untuk kembali mengetik. */
+    private fun drawAiOutput(canvas: Canvas) {
+        val margin = dp(8f)
+        val area = RectF(margin, topExtra, width - margin, height - bottomPad)
+        fillPaint.color = palette.key
+        canvas.drawRoundRect(area, radius, radius, fillPaint)
+        val box = RectF(area.left + dp(14f), area.top + dp(10f), area.right - dp(14f), area.bottom - dp(10f))
+        when (aiState) {
+            AI_BUSY -> drawTextBlock(canvas, context.getString(R.string.ai_busy), box, 14f, 170, false)
+            AI_ERROR -> drawTextBlock(canvas, context.getString(R.string.ai_error_fmt, aiErrorMessage), box, 14f, 210, false)
+            else -> drawTextBlock(canvas, aiOutput, box, 15f, 255, false)
+        }
+    }
+
+    /** Sasaran ketuk di titik ([x], [y]), atau -1. */
+    private fun aiTargetAt(x: Float, y: Float): Int {
+        val g = aiGeo()
+        val pad = dp(3f)
+        if (g.back.padded(pad).contains(x, y)) return AI_T_BACK
+        if (g.switchAi.padded(pad).contains(x, y)) return AI_T_SWITCH
+        if (aiMode == 1) {
+            // Daftar AI: nomor baris di titik sentuh.
+            if (y < topExtra || y > height - bottomPad) return -1
+            val index = ((y - topExtra + aiListScroll) / aiRowHeight()).toInt()
+            return if (index in aiConnections.indices) AI_T_ROW + index else -1
+        }
+        if (aiMode == 2) {
+            // Balasan: seluruh area bisa diketuk untuk kembali mengetik pertanyaan baru.
+            return if (y >= topExtra && y <= height - bottomPad) AI_T_OUTPUT else -1
+        }
+        return if (aiInput.isNotBlank() && aiState != AI_BUSY && g.send.padded(pad).contains(x, y)) AI_T_SEND else -1
+    }
+
+    private fun aiDown(id: Int, x: Float, y: Float) {
+        if (aiPointer >= 0) return
+        aiPointer = id
+        aiDownY = y
+        aiLastX = x
+        aiLastY = y
+        aiScrolling = false
+        aiTarget = aiTargetAt(x, y)
+        invalidate()
+    }
+
+    private fun aiMove(x: Float, y: Float) {
+        aiLastX = x
+        if (aiMode == 1 && (aiScrolling || aiDownY >= topExtra)) {
+            // Menggulir daftar AI.
+            if (!aiScrolling && abs(y - aiDownY) > touchSlop) {
+                aiScrolling = true
+                aiTarget = -1
+            }
+            if (aiScrolling) {
+                aiListScroll = (aiListScroll - (y - aiLastY)).coerceIn(0f, aiListScrollMax())
+                invalidate()
+            }
+            aiLastY = y
+            return
+        }
+        aiLastY = y
+        if (aiTargetAt(x, y) != aiTarget) {
+            aiTarget = -1
+            invalidate()
+        }
+    }
+
+    private fun aiUp() {
+        val target = aiTarget
+        val scrolled = aiScrolling
+        aiPointer = -1
+        aiTarget = -1
+        aiScrolling = false
+        if (!scrolled && target >= 0 && aiTargetAt(aiLastX, aiLastY) == target) {
+            feedback(KeyType.CHARACTER)
+            aiAction(target)
+        }
+        invalidate()
+    }
+
+    private fun aiAction(target: Int) {
+        when (target) {
+            // Kembali: tutup daftar AI atau balasan dulu bila terbuka, baru tutup mode Tanya AI.
+            AI_T_BACK -> if (aiMode != 0) aiBackToInput() else closeAi()
+            AI_T_SWITCH -> aiToggleList()
+            AI_T_SEND -> aiRun()
+            AI_T_OUTPUT -> aiBackToInput()
+            else -> if (target >= AI_T_ROW) aiChoose(target - AI_T_ROW)
+        }
+    }
+
+    /** Kembali ke kolom ketik pertanyaan (dari daftar AI atau dari balasan), tanpa menutup mode Tanya AI. */
+    private fun aiBackToInput() {
+        aiMode = 0
+        invalidate()
+    }
+
+    private fun aiToggleList() {
+        if (aiMode == 1) {
+            aiMode = 0
+            invalidate()
+            return
+        }
+        aiMode = 1
+        val index = aiConnections.indexOfFirst { it.id == aiActiveId }.coerceAtLeast(0)
+        aiListScroll = (index * aiRowHeight() - aiRowHeight() * 2).coerceIn(0f, aiListScrollMax())
+        invalidate()
+    }
+
+    /** Pilih AI nomor [index] sebagai AI aktif. */
+    private fun aiChoose(index: Int) {
+        val conn = aiConnections.getOrNull(index) ?: return
+        aiActiveId = conn.id
+        AiConnectionStore.setActive(conn.id)
+        AiConnectionStore.flush()
+        aiMode = 0
+        invalidate()
+    }
+
+    /** Kirim pertanyaan di kolom ketik ke AI yang sedang aktif. */
+    private fun aiRun() {
+        if (aiMode != 0) return
+        val question = aiInput.toString().trim()
+        if (question.isEmpty() || aiState == AI_BUSY) return
+        val conn = aiActiveConn()
+        if (conn == null) {
+            aiErrorMessage = context.getString(R.string.ai_none_saved)
+            aiState = AI_ERROR
+            aiMode = 2
+            invalidate()
+            return
+        }
+        aiState = AI_BUSY
+        aiMode = 2
+        val id = ++aiRequestId
+        invalidate()
+        AiChatHelper.ask(conn, question) { res ->
+            if (!aiOpen || id != aiRequestId) return@ask
+            if (res.status == AiChatHelper.STATUS_OK) {
+                AiConnectionStore.recordUsage(conn.id)
+                AiConnectionStore.flush()
+                aiOutput = res.text
+                aiState = AI_IDLE
+            } else {
+                aiErrorMessage = res.message
+                aiState = AI_ERROR
+            }
+            invalidate()
+        }
+    }
+
     // ------------------------------------------------------------ Gestur spasi
 
     private fun moveSpace(x: Float) {
@@ -3459,6 +3870,16 @@ class ZekuKeyboardView(context: Context) : View(context) {
         const val TR_T_TO = 8
         const val TR_T_ROW = 100 // 100 + nomor bahasa di daftar pemilih
         const val MAX_TRANSLATE_CHARS = 2000
+
+        const val AI_IDLE = 0
+        const val AI_BUSY = 1
+        const val AI_ERROR = 2
+        const val AI_T_BACK = 1
+        const val AI_T_SWITCH = 2
+        const val AI_T_SEND = 3
+        const val AI_T_OUTPUT = 4
+        const val AI_T_ROW = 100 // 100 + nomor AI di daftar
+        const val MAX_AI_CHARS = 2000
 
         // Mode Ubah ukuran: apa yang sedang ditarik.
         const val RESIZE_NONE = 0

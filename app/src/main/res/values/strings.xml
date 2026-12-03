@@ -261,4 +261,11 @@
     <string name="usage_total_fmt">Total semua AI: %1$d kali</string>
     <string name="usage_empty">Belum ada AI tersimpan. Tambahkan AI dulu untuk mulai menghitung pemakaian.</string>
     <string name="btn_close">Tutup</string>
+
+    <!-- Panel Tanya AI di dalam keyboard -->
+    <string name="ai_pick_label">Pilih AI</string>
+    <string name="ai_input_hint">Tanya AI…</string>
+    <string name="ai_busy">Menunggu balasan…</string>
+    <string name="ai_error_fmt">Gagal: %1$s</string>
+    <string name="ai_none_saved">Belum ada AI tersimpan. Tambahkan dulu di halaman AI.</string>
 </resources>
