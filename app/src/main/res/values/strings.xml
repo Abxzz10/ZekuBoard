@@ -268,4 +268,20 @@
     <string name="ai_busy">Menunggu balasan…</string>
     <string name="ai_error_fmt">Gagal: %1$s</string>
     <string name="ai_none_saved">Belum ada AI tersimpan. Tambahkan dulu di halaman AI.</string>
+
+    <!-- Pilih preset AI (halaman sebelum form Tambah AI) -->
+    <string name="title_choose_ai">Pilih AI</string>
+    <string name="choose_ai_sub">Pilih salah satu di bawah, atau atur endpoint sendiri lewat Custom AI.</string>
+    <string name="preset_custom_name">Custom AI</string>
+    <string name="preset_custom_desc">Atur endpoint, model, dan lainnya sendiri</string>
+    <string name="preset_openai_name">OpenAI (resmi)</string>
+    <string name="preset_openai_desc">Endpoint resmi OpenAI</string>
+    <string name="preset_gemini_name">Google Gemini (resmi)</string>
+    <string name="preset_gemini_desc">Endpoint resmi Google Gemini</string>
+    <string name="preset_arisu_name">Arisu Gemini</string>
+    <string name="preset_arisu_desc">Endpoint arisusoft.com</string>
+
+    <string name="ai_form_preset_fmt">Format: %1$s</string>
+    <string name="ai_form_endpoint_locked">Endpoint sudah otomatis terisi sesuai pilihan AI, tidak bisa diubah.</string>
+    <string name="ai_form_endpoint_auto">Otomatis (ditentukan dari nama model saat mengirim)</string>
 </resources>

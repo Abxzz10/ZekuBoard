@@ -10,12 +10,17 @@ import androidx.appcompat.app.AppCompatActivity
 
 /**
  * Form tambah atau ubah satu koneksi AI (Nama, API Key, Endpoint, Model, Instruksi bawaan).
- * Dibuka dari layar AI: tanpa [EXTRA_ID] berarti tambah baru, dengan [EXTRA_ID] berarti mengubah
- * koneksi yang sudah ada (dan menampilkan tombol Hapus).
+ * Dibuka dari layar Pilih AI ([ChooseAiPresetActivity]) dengan [EXTRA_PRESET_ID] untuk tambah baru,
+ * atau dari layar AI dengan [EXTRA_ID] untuk mengubah koneksi yang sudah ada (preset-nya ikut
+ * koneksi itu, tidak bisa diganti lagi — kalau mau preset lain, tambah AI baru).
+ *
+ * Field Endpoint (dan Nama model, kalau presetnya tidak butuh) dikunci/disembunyikan sesuai
+ * [AiPreset] yang dipakai: hanya Custom AI yang endpoint-nya bebas diketik.
  */
 class AddAiActivity : AppCompatActivity() {
 
     private var editingId: Long = 0L
+    private lateinit var preset: AiPreset
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -24,15 +29,34 @@ class AddAiActivity : AppCompatActivity() {
         editingId = intent.getLongExtra(EXTRA_ID, 0L)
 
         val title = findViewById<TextView>(R.id.aiFormTitle)
+        val presetLabel = findViewById<TextView>(R.id.aiFormPresetLabel)
         val inputName = findViewById<EditText>(R.id.aiInputName)
         val inputKey = findViewById<EditText>(R.id.aiInputKey)
         val inputEndpoint = findViewById<EditText>(R.id.aiInputEndpoint)
+        val endpointLockedNote = findViewById<View>(R.id.aiEndpointLockedNote)
+        val modelGroup = findViewById<View>(R.id.aiModelGroup)
         val inputModel = findViewById<EditText>(R.id.aiInputModel)
         val inputPrompt = findViewById<EditText>(R.id.aiInputPrompt)
         val btnSave = findViewById<TextView>(R.id.aiBtnSave)
         val btnDelete = findViewById<TextView>(R.id.aiBtnDelete)
 
         findViewById<View>(R.id.btnBack).setOnClickListener { finish() }
+
+        /** Terapkan satu [AiPreset] ke tampilan form: kunci/sembunyikan field yang tidak berlaku. */
+        fun applyPreset(p: AiPreset) {
+            preset = p
+            presetLabel.text = getString(R.string.ai_form_preset_fmt, p.displayName)
+
+            inputEndpoint.isEnabled = p.endpointEditable
+            inputEndpoint.alpha = if (p.endpointEditable) 1f else 0.6f
+            endpointLockedNote.visibility = if (p.endpointEditable) View.GONE else View.VISIBLE
+            if (!p.endpointEditable) {
+                inputEndpoint.setText(p.fixedEndpoint ?: getString(R.string.ai_form_endpoint_auto))
+            }
+
+            modelGroup.visibility = if (p.needsModel) View.VISIBLE else View.GONE
+            if (p.needsModel && p.modelHint.isNotEmpty()) inputModel.hint = p.modelHint
+        }
 
         AiConnectionStore.loadAsync(this) {
             val existing = if (editingId != 0L) {
@@ -43,15 +67,18 @@ class AddAiActivity : AppCompatActivity() {
 
             if (existing != null) {
                 title.setText(R.string.ai_form_title_edit)
+                applyPreset(AiPresets.byId(existing.presetId))
                 inputName.setText(existing.name)
                 inputKey.setText(existing.apiKey)
-                inputEndpoint.setText(existing.endpoint)
+                if (preset.endpointEditable) inputEndpoint.setText(existing.endpoint)
                 inputModel.setText(existing.model)
                 inputPrompt.setText(existing.systemPrompt)
                 btnDelete.visibility = View.VISIBLE
             } else {
                 editingId = 0L // id tidak ditemukan (sudah terhapus di tempat lain): jadi tambah baru
                 title.setText(R.string.ai_form_title_add)
+                val presetId = intent.getStringExtra(EXTRA_PRESET_ID) ?: AiPresets.CUSTOM_ID
+                applyPreset(AiPresets.byId(presetId))
             }
 
             btnDelete.setOnClickListener { confirmDelete() }
@@ -60,11 +87,16 @@ class AddAiActivity : AppCompatActivity() {
         btnSave.setOnClickListener {
             val name = inputName.text.toString().trim()
             val apiKey = inputKey.text.toString().trim()
-            val endpoint = inputEndpoint.text.toString().trim()
-            val model = inputModel.text.toString().trim()
+            val endpoint = if (preset.endpointEditable) {
+                inputEndpoint.text.toString().trim()
+            } else {
+                preset.fixedEndpoint ?: "" // Gemini (resmi): dihitung sendiri saat mengirim, tidak perlu disimpan
+            }
+            val model = if (preset.needsModel) inputModel.text.toString().trim() else ""
             val prompt = inputPrompt.text.toString().trim()
 
-            if (name.isEmpty() || apiKey.isEmpty() || endpoint.isEmpty()) {
+            val endpointOk = !preset.endpointEditable || endpoint.isNotEmpty()
+            if (name.isEmpty() || apiKey.isEmpty() || !endpointOk) {
                 Toast.makeText(this, R.string.ai_form_required, Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
             }
@@ -72,7 +104,7 @@ class AddAiActivity : AppCompatActivity() {
             if (editingId != 0L) {
                 AiConnectionStore.update(editingId, name, apiKey, endpoint, model, prompt)
             } else {
-                AiConnectionStore.add(name, apiKey, endpoint, model, prompt)
+                AiConnectionStore.add(name, apiKey, endpoint, model, prompt, preset.id)
             }
             AiConnectionStore.flush()
             Toast.makeText(this, R.string.toast_ai_saved, Toast.LENGTH_SHORT).show()
@@ -96,5 +128,6 @@ class AddAiActivity : AppCompatActivity() {
 
     companion object {
         const val EXTRA_ID = "extra_ai_id"
+        const val EXTRA_PRESET_ID = "extra_ai_preset_id"
     }
 }

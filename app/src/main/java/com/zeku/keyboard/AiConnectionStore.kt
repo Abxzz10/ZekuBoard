@@ -8,7 +8,12 @@ import org.json.JSONObject
 import java.io.File
 import java.util.concurrent.Executors
 
-/** Satu koneksi AI yang disimpan pengguna (endpoint + API key miliknya sendiri). */
+/**
+ * Satu koneksi AI yang disimpan pengguna (endpoint + API key miliknya sendiri).
+ * [presetId] menentukan "amplop" (bentuk request/response) yang dipakai saat mengirim — lihat
+ * [AiPresets] dan [AiChatHelper]. Koneksi yang dibuat sebelum fitur preset ada otomatis bernilai
+ * "custom" (dibaca dari field yang kosong), supaya tetap bisa dibuka dan dipakai seperti biasa.
+ */
 class AiConnection(
     val id: Long,
     var name: String,
@@ -16,7 +21,8 @@ class AiConnection(
     var endpoint: String,
     var model: String,
     var systemPrompt: String,
-    var usageCount: Int = 0
+    var usageCount: Int = 0,
+    var presetId: String = AiPresets.CUSTOM_ID
 )
 
 /**
@@ -86,7 +92,8 @@ object AiConnectionStore {
                                 endpoint = o.optString("endpoint", "").take(MAX_ENDPOINT),
                                 model = o.optString("model", "").take(MAX_MODEL),
                                 systemPrompt = o.optString("prompt", "").take(MAX_SYSTEM_PROMPT),
-                                usageCount = o.optInt("usage", 0)
+                                usageCount = o.optInt("usage", 0),
+                                presetId = o.optString("preset", AiPresets.CUSTOM_ID)
                             )
                         )
                     }
@@ -127,14 +134,22 @@ object AiConnectionStore {
     }
 
     /** Tambah koneksi baru, langsung jadi aktif kalau ini koneksi pertama. Mengembalikan koneksi yang dibuat. */
-    fun add(name: String, apiKey: String, endpoint: String, model: String, systemPrompt: String): AiConnection {
+    fun add(
+        name: String,
+        apiKey: String,
+        endpoint: String,
+        model: String,
+        systemPrompt: String,
+        presetId: String = AiPresets.CUSTOM_ID
+    ): AiConnection {
         val conn = AiConnection(
             id = nextId++,
             name = name.trim().take(MAX_NAME),
             apiKey = apiKey.trim().take(MAX_API_KEY),
             endpoint = endpoint.trim().take(MAX_ENDPOINT),
             model = model.trim().take(MAX_MODEL),
-            systemPrompt = systemPrompt.trim().take(MAX_SYSTEM_PROMPT)
+            systemPrompt = systemPrompt.trim().take(MAX_SYSTEM_PROMPT),
+            presetId = presetId
         )
         list.add(conn)
         if (list.size == 1) activeId = conn.id
@@ -198,6 +213,7 @@ object AiConnectionStore {
                     .put("model", conn.model)
                     .put("prompt", conn.systemPrompt)
                     .put("usage", conn.usageCount)
+                    .put("preset", conn.presetId)
             )
         }
         val text = JSONObject().put("active", activeId).put("items", arr).toString()

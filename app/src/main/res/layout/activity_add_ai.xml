@@ -48,6 +48,14 @@
             android:paddingTop="8dp"
             android:paddingBottom="16dp">
 
+            <TextView
+                android:id="@+id/aiFormPresetLabel"
+                style="@style/ZekuDesc"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="4dp"
+                android:layout_marginBottom="12dp" />
+
             <!-- Nama AI -->
             <TextView
                 style="@style/ZekuTitle"
@@ -122,30 +130,48 @@
                 android:textColorHint="@color/muted"
                 android:textSize="14sp" />
 
-            <!-- Nama model -->
+            <!-- Muncul saat Endpoint terkunci (bukan Custom AI) -->
             <TextView
-                style="@style/ZekuTitle"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="4dp"
-                android:layout_marginTop="16dp"
-                android:text="@string/ai_form_model_label" />
-
-            <EditText
-                android:id="@+id/aiInputModel"
+                android:id="@+id/aiEndpointLockedNote"
+                style="@style/ZekuDesc"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
-                android:background="@drawable/bg_input"
-                android:hint="@string/ai_form_model_hint"
-                android:importantForAutofill="no"
-                android:inputType="text"
-                android:maxLines="1"
-                android:paddingHorizontal="14dp"
-                android:paddingVertical="12dp"
-                android:textColor="@color/fg"
-                android:textColorHint="@color/muted"
-                android:textSize="14sp" />
+                android:layout_marginStart="4dp"
+                android:layout_marginTop="4dp"
+                android:text="@string/ai_form_endpoint_locked"
+                android:visibility="gone" />
+
+            <!-- Nama model: disembunyikan untuk preset yang tidak butuh nama model -->
+            <LinearLayout
+                android:id="@+id/aiModelGroup"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <TextView
+                    style="@style/ZekuTitle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="4dp"
+                    android:layout_marginTop="16dp"
+                    android:text="@string/ai_form_model_label" />
+
+                <EditText
+                    android:id="@+id/aiInputModel"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:background="@drawable/bg_input"
+                    android:hint="@string/ai_form_model_hint"
+                    android:importantForAutofill="no"
+                    android:inputType="text"
+                    android:maxLines="1"
+                    android:paddingHorizontal="14dp"
+                    android:paddingVertical="12dp"
+                    android:textColor="@color/fg"
+                    android:textColorHint="@color/muted"
+                    android:textSize="14sp" />
+            </LinearLayout>
 
             <!-- Instruksi bawaan -->
             <TextView

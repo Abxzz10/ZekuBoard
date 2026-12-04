@@ -50,6 +50,11 @@
             android:theme="@style/Theme.ZekuBoard.AddClip"
             android:windowSoftInputMode="stateVisible|adjustResize" />
 
+        <!-- Pilih AI (preset) sebelum menambah koneksi baru -->
+        <activity
+            android:name=".ChooseAiPresetActivity"
+            android:exported="false" />
+
         <!-- Tambah/ubah satu koneksi AI (nama, API key, endpoint, model, instruksi bawaan) -->
         <activity
             android:name=".AddAiActivity"

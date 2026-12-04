@@ -138,7 +138,7 @@ class MainActivity : AppCompatActivity() {
         navAi.setOnClickListener { selectTab(TAB_AI, true) }
 
         aiBtnAdd.setOnClickListener {
-            startActivity(Intent(this, AddAiActivity::class.java))
+            startActivity(Intent(this, ChooseAiPresetActivity::class.java))
         }
         aiBtnUsage.setOnClickListener { showUsageDialog() }
 
@@ -259,10 +259,14 @@ class MainActivity : AppCompatActivity() {
                 name.text = conn.name
                 val isActive = conn.id == activeId
                 pill.visibility = if (isActive) View.VISIBLE else View.GONE
+                // Custom AI: tampilkan host endpoint (beda-beda tiap koneksi). Preset lain: nama
+                // presetnya saja sudah cukup jelas, karena endpoint semua koneksi preset itu sama.
+                val preset = AiPresets.byId(conn.presetId)
+                val secondary = if (preset.id == AiPresets.CUSTOM_ID) endpointHost(conn.endpoint) else preset.displayName
                 desc.text = if (conn.model.isNotEmpty()) {
-                    getString(R.string.ai_row_desc_fmt, conn.model, endpointHost(conn.endpoint))
+                    getString(R.string.ai_row_desc_fmt, conn.model, secondary)
                 } else {
-                    getString(R.string.ai_row_desc_no_model, endpointHost(conn.endpoint))
+                    getString(R.string.ai_row_desc_no_model, secondary)
                 }
 
                 row.setOnClickListener {
