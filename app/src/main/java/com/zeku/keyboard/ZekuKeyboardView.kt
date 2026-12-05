@@ -300,12 +300,6 @@ class ZekuKeyboardView(context: Context) : View(context) {
     /** Tekan-lama pada balasan AI (mode 2) menyorot seluruh teksnya dan memunculkan tombol Salin. */
     private var aiOutputSelected = false
     private val aiOutputLpRunnable = Runnable { aiOutputLongPress() }
-
-    // Blok-pilih teks balasan AI: tekan-lama pada balasan memilih SELURUH teks (bukan sebagian),
-    // lalu muncul tombol Salin. Ini bukan seleksi tarik-per-karakter seperti EditText bawaan.
-    private var aiOutSelected = false
-    private var aiOutLongFired = false
-    private val aiOutLpRunnable = Runnable { aiOutLongPress() }
     private val editRepeatRunnable = object : Runnable {
         override fun run() {
             val action = editActionFor(editDownButton) ?: return
