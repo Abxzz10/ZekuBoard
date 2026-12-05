@@ -1,5 +1,7 @@
 package com.zeku.keyboard
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Bitmap
@@ -28,6 +30,7 @@ import android.util.SparseBooleanArray
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
+import android.widget.Toast
 import androidx.core.content.ContextCompat
 import kotlin.math.abs
 import kotlin.math.ceil
@@ -272,7 +275,7 @@ class ZekuKeyboardView(context: Context) : View(context) {
     // Panel Tanya AI (alat kelima di bilah Tools): pertanyaan dikirim ke endpoint AI pilihan pengguna.
     private var aiOpen = false
 
-    /** 0 = ketik pertanyaan (tombol qwerty aktif), 1 = memilih AI, 2 = menampilkan balasan. */
+    /** 0 = ketik pertanyaan (tombol qwerty aktif), 1 = memilih AI, 2 = menampilkan balasan, 3 = riwayat chat. */
     private var aiMode = 0
     private val aiInput = StringBuilder()
     private var aiCardH = 0f
@@ -289,6 +292,20 @@ class ZekuKeyboardView(context: Context) : View(context) {
     private var aiListScroll = 0f
     private var aiConnections: List<AiConnection> = emptyList()
     private var aiActiveId: Long = 0L
+    private var aiHistoryScroll = 0f
+    private var aiHistoryEntries: List<AiChatEntry> = emptyList()
+    private var aiHistoryRowTops: FloatArray = FloatArray(0) // posisi atas tiap entri, dihitung ulang tiap kali daftar berubah
+    private var aiHistoryTotalHeight = 0f
+
+    /** Tekan-lama pada balasan AI (mode 2) menyorot seluruh teksnya dan memunculkan tombol Salin. */
+    private var aiOutputSelected = false
+    private val aiOutputLpRunnable = Runnable { aiOutputLongPress() }
+
+    // Blok-pilih teks balasan AI: tekan-lama pada balasan memilih SELURUH teks (bukan sebagian),
+    // lalu muncul tombol Salin. Ini bukan seleksi tarik-per-karakter seperti EditText bawaan.
+    private var aiOutSelected = false
+    private var aiOutLongFired = false
+    private val aiOutLpRunnable = Runnable { aiOutLongPress() }
     private val editRepeatRunnable = object : Runnable {
         override fun run() {
             val action = editActionFor(editDownButton) ?: return
@@ -1093,6 +1110,7 @@ class ZekuKeyboardView(context: Context) : View(context) {
 
     private fun cancelTouches() {
         repeatHandler.removeCallbacks(repeatRunnable)
+        repeatHandler.removeCallbacks(aiOutputLpRunnable)
         cancelSelection()
         resetSpaceGesture()
         selDeleteId = -1
@@ -3348,6 +3366,7 @@ class ZekuKeyboardView(context: Context) : View(context) {
         aiErrorMessage = ""
         aiRequestId++
         aiListScroll = 0f
+        aiHistoryScroll = 0f
         aiOpen = true
         AiConnectionStore.loadAsync(context) {
             aiConnections = AiConnectionStore.connections()
@@ -3368,6 +3387,8 @@ class ZekuKeyboardView(context: Context) : View(context) {
         aiPointer = -1
         aiTarget = -1
         aiScrolling = false
+        aiHistoryScroll = 0f
+        aiOutputSelected = false
         requestLayout()
         invalidate()
     }
@@ -3391,9 +3412,9 @@ class ZekuKeyboardView(context: Context) : View(context) {
         if (aiOpen) aiRun()
     }
 
-    private class AiGeo(val input: RectF, val send: RectF, val back: RectF, val switchAi: RectF)
+    private class AiGeo(val input: RectF, val send: RectF, val back: RectF, val switchAi: RectF, val history: RectF)
 
-    /** Susunan: kartu ketik (tombol kirim di paling kanan), lalu bilah kembali + ganti AI, lalu qwerty. */
+    /** Susunan: kartu ketik (tombol kirim di paling kanan), lalu bilah kembali + ganti AI + riwayat, lalu qwerty. */
     private fun aiGeo(): AiGeo {
         val margin = dp(8f)
         val gap = dp(4f)
@@ -3408,8 +3429,9 @@ class ZekuKeyboardView(context: Context) : View(context) {
         val barBottom = aiAreaHeight() + barH - dp(2f)
         val size = barBottom - barTop
         val back = RectF(margin, barTop, margin + size, barBottom)
-        val switchAi = RectF(back.right + gap, barTop, width - margin, barBottom)
-        return AiGeo(input, send, back, switchAi)
+        val history = RectF(width - margin - size, barTop, width - margin, barBottom)
+        val switchAi = RectF(back.right + gap, barTop, history.left - gap, barBottom)
+        return AiGeo(input, send, back, switchAi, history)
     }
 
     private fun drawAiArea(canvas: Canvas) {
@@ -3430,11 +3452,12 @@ class ZekuKeyboardView(context: Context) : View(context) {
         )
         drawAiInputText(canvas, RectF(g.input.left + dp(12f), g.input.top + dp(4f), g.send.left - dp(8f), g.input.bottom - dp(4f)))
 
-        // Bilah bawah: kembali, ganti AI (nama AI aktif, atau ajakan menambah AI bila belum ada).
+        // Bilah bawah: kembali, ganti AI (nama AI aktif, atau ajakan menambah AI bila belum ada), riwayat.
         drawToolBarButton(canvas, g.back, R.drawable.ic_kb_back, true, pressedTarget == AI_T_BACK)
         val conn = aiActiveConn()
         val label = conn?.name ?: context.getString(R.string.ai_pick_label)
         drawLanguageChip(canvas, g.switchAi, label, aiMode == 1, pressedTarget == AI_T_SWITCH)
+        drawToolBarButton(canvas, g.history, R.drawable.ic_kb_history, true, aiMode == 3 || pressedTarget == AI_T_HISTORY)
     }
 
     /** Pertanyaan yang diketik: bagian paling akhir selalu terlihat, dengan garis kursor di ujungnya. */
@@ -3469,11 +3492,12 @@ class ZekuKeyboardView(context: Context) : View(context) {
     private fun aiListScrollMax(): Float =
         max(0f, aiConnections.size * aiRowHeight() - (height - bottomPad - topExtra))
 
-    /** Menggantikan area tombol qwerty: daftar AI tersimpan (mode 1), atau balasan AI (mode 2). */
+    /** Menggantikan area tombol qwerty: daftar AI (mode 1), balasan AI (mode 2), riwayat chat (mode 3). */
     private fun drawAiPanel(canvas: Canvas) {
         when (aiMode) {
             1 -> drawAiList(canvas)
             2 -> drawAiOutput(canvas)
+            3 -> drawAiHistory(canvas)
         }
     }
 
@@ -3532,8 +3556,166 @@ class ZekuKeyboardView(context: Context) : View(context) {
         when (aiState) {
             AI_BUSY -> drawTextBlock(canvas, context.getString(R.string.ai_busy), box, 14f, 170, false)
             AI_ERROR -> drawTextBlock(canvas, context.getString(R.string.ai_error_fmt, aiErrorMessage), box, 14f, 210, false)
-            else -> drawTextBlock(canvas, aiOutput, box, 15f, 255, false)
+            else -> {
+                drawTextBlock(canvas, aiOutput, box, 15f, 255, false)
+                if (aiOutputSelected) drawAiOutputSelection(canvas, area, box)
+            }
         }
+    }
+
+    /** Sorotan "teks terpilih" di balik balasan, plus pil tombol Salin mengambang di bawahnya. */
+    private fun drawAiOutputSelection(canvas: Canvas, area: RectF, box: RectF) {
+        fillPaint.color = palette.text
+        fillPaint.alpha = 40
+        canvas.drawRoundRect(box, radius, radius, fillPaint)
+        fillPaint.alpha = 255
+
+        val bar = aiCopyToolbarRect(area)
+        val pressed = aiPointer >= 0 && aiTarget == AI_T_COPY
+        fillPaint.color = if (pressed) palette.keyPressed else palette.text
+        canvas.drawRoundRect(bar, bar.height() / 2f, bar.height() / 2f, fillPaint)
+
+        headerPaint.textSize = dp(13f)
+        headerPaint.color = palette.key
+        headerPaint.alpha = 255
+        val label = context.getString(R.string.ai_copy)
+        val tw = headerPaint.measureText(label)
+        val ty = bar.centerY() - (headerPaint.ascent() + headerPaint.descent()) / 2f
+        canvas.drawText(label, bar.centerX() - tw / 2f, ty, headerPaint)
+    }
+
+    // ------------------------------------------------------------- Riwayat chat AI
+
+    private fun aiHistoryArea(): RectF {
+        val margin = dp(8f)
+        return RectF(margin, topExtra, width - margin, height - bottomPad)
+    }
+
+    private fun aiBubbleMaxWidth(area: RectF): Float = area.width() * 0.76f
+
+    /** Susun satu blok teks terbungkus (dipakai bubble pertanyaan & balasan), tanpa digambar dulu. */
+    private fun aiBuildBubbleLayout(text: String, maxWidth: Float): StaticLayout {
+        clipTextPaint.textSize = dp(14f)
+        clipTextPaint.color = palette.text
+        clipTextPaint.alpha = 255
+        val w = maxWidth.toInt().coerceAtLeast(1)
+        val safe = text.ifEmpty { " " }
+        return StaticLayout.Builder.obtain(safe, 0, safe.length, clipTextPaint, w).build()
+    }
+
+    // Jarak-jarak tetap dalam satu entri riwayat (header nama AI, dua bubble, jarak ke entri berikutnya).
+    private fun aiHistoryHeaderH(): Float = dp(18f)
+    private fun aiBubblePad(): Float = dp(10f)
+    private fun aiHistoryGapSmall(): Float = dp(8f)
+    private fun aiHistoryGapBetweenEntries(): Float = dp(18f)
+
+    /** Tinggi satu entri riwayat: header + bubble pertanyaan + bubble balasan + jarak-jarak di sekitarnya. */
+    private fun aiHistoryEntryHeight(area: RectF, entry: AiChatEntry): Float {
+        val maxW = aiBubbleMaxWidth(area)
+        val q = aiBuildBubbleLayout(entry.question, maxW)
+        val a = aiBuildBubbleLayout(entry.answer, maxW)
+        val qBubbleH = q.height + aiBubblePad() * 2
+        val aBubbleH = a.height + aiBubblePad() * 2
+        return aiHistoryHeaderH() + dp(4f) + qBubbleH + aiHistoryGapSmall() + aBubbleH + aiHistoryGapBetweenEntries()
+    }
+
+    /** Hitung ulang posisi tiap entri (dipanggil sekali saat panel Riwayat dibuka / daftar berubah). */
+    private fun aiRecomputeHistoryLayout() {
+        val area = aiHistoryArea()
+        val tops = FloatArray(aiHistoryEntries.size)
+        var y = 0f
+        for (i in aiHistoryEntries.indices) {
+            tops[i] = y
+            y += aiHistoryEntryHeight(area, aiHistoryEntries[i])
+        }
+        aiHistoryRowTops = tops
+        aiHistoryTotalHeight = y
+    }
+
+    private fun aiHistoryScrollMax(): Float = max(0f, aiHistoryTotalHeight - aiHistoryArea().height())
+
+    /** Tombol "pakai lagi" di entri nomor mana yang ada di titik ([x], [y]), atau -1 kalau tidak ada. */
+    private fun aiHistoryReuseTargetAt(x: Float, y: Float): Int {
+        val area = aiHistoryArea()
+        if (x < area.left || x > area.right || y < area.top || y > area.bottom) return -1
+        val maxW = aiBubbleMaxWidth(area)
+        for (i in aiHistoryEntries.indices) {
+            if (i >= aiHistoryRowTops.size) break // belum dihitung ulang (jarang terjadi); hentikan saja
+            val top = area.top + aiHistoryRowTops[i] - aiHistoryScroll
+            val entry = aiHistoryEntries[i]
+            val q = aiBuildBubbleLayout(entry.question, maxW)
+            val qBubbleH = q.height + aiBubblePad() * 2
+            val qTop = top + aiHistoryHeaderH() + dp(4f)
+            val qBottom = qTop + qBubbleH
+            val reuseSize = dp(32f)
+            val reuseRect = RectF(area.left, (qTop + qBottom) / 2f - reuseSize / 2f, area.left + reuseSize, (qTop + qBottom) / 2f + reuseSize / 2f)
+            if (reuseRect.padded(dp(4f)).contains(x, y)) return AI_T_REUSE_ROW + i
+        }
+        return -1
+    }
+
+    /** Daftar semua percakapan AI (dari semua koneksi), bentuk bubble chat, bisa digulir. Tanpa memory: baca-ulang saja. */
+    private fun drawAiHistory(canvas: Canvas) {
+        val area = aiHistoryArea()
+        fillPaint.color = palette.key
+        canvas.drawRoundRect(area, radius, radius, fillPaint)
+
+        if (aiHistoryEntries.isEmpty()) {
+            drawTextBlock(canvas, context.getString(R.string.ai_history_empty), RectF(area.left + dp(16f), area.top, area.right - dp(16f), area.bottom), 14f, 170, false)
+            return
+        }
+
+        val maxW = aiBubbleMaxWidth(area)
+        canvas.save()
+        canvas.clipRect(area)
+
+        for (i in aiHistoryEntries.indices) {
+            val entryTop = area.top + aiHistoryRowTops[i] - aiHistoryScroll
+            val entryBottom = entryTop + aiHistoryEntryHeight(area, aiHistoryEntries[i])
+            if (entryBottom < area.top || entryTop > area.bottom) continue // di luar layar, lewati
+
+            val entry = aiHistoryEntries[i]
+
+            // Header: nama AI yang menjawab pertanyaan ini.
+            headerPaint.textSize = dp(11f)
+            headerPaint.color = palette.text
+            headerPaint.alpha = 150
+            val headerY = entryTop + aiHistoryHeaderH() - (headerPaint.ascent() + headerPaint.descent()) / 2f - dp(4f)
+            canvas.drawText(entry.connName.ifEmpty { context.getString(R.string.ai_pick_label) }, area.left + dp(14f), headerY, headerPaint)
+
+            // Bubble pertanyaan: rata kanan, dengan tombol "pakai lagi" di sisi kirinya.
+            val q = aiBuildBubbleLayout(entry.question, maxW)
+            val qBubbleH = q.height + aiBubblePad() * 2
+            val qTop = entryTop + aiHistoryHeaderH() + dp(4f)
+            val qBubble = RectF(area.right - dp(14f) - q.width.toFloat() - aiBubblePad() * 2, qTop, area.right - dp(14f), qTop + qBubbleH)
+            fillPaint.color = palette.keyPressed
+            canvas.drawRoundRect(qBubble, radius, radius, fillPaint)
+            canvas.save()
+            canvas.translate(qBubble.left + aiBubblePad(), qBubble.top + aiBubblePad())
+            q.draw(canvas)
+            canvas.restore()
+
+            val reuseSize = dp(32f)
+            val reuseCenterY = (qTop + qTop + qBubbleH) / 2f
+            val pressed = aiPointer >= 0 && aiTarget == AI_T_REUSE_ROW + i
+            val reuseRect = RectF(area.left + dp(14f), reuseCenterY - reuseSize / 2f, area.left + dp(14f) + reuseSize, reuseCenterY + reuseSize / 2f)
+            fillPaint.color = if (pressed) palette.keyPressed else palette.background
+            canvas.drawOval(reuseRect, fillPaint)
+            drawIconAt(canvas, reuseRect.centerX(), reuseRect.centerY(), R.drawable.ic_kb_reuse, dp(18f), 220, palette.text)
+
+            // Bubble balasan: rata kiri, di bawah bubble pertanyaan.
+            val a = aiBuildBubbleLayout(entry.answer, maxW)
+            val aBubbleH = a.height + aiBubblePad() * 2
+            val aTop = qBubble.bottom + aiHistoryGapSmall()
+            val aBubble = RectF(area.left + dp(14f), aTop, area.left + dp(14f) + a.width.toFloat() + aiBubblePad() * 2, aTop + aBubbleH)
+            fillPaint.color = palette.background
+            canvas.drawRoundRect(aBubble, radius, radius, fillPaint)
+            canvas.save()
+            canvas.translate(aBubble.left + aiBubblePad(), aBubble.top + aiBubblePad())
+            a.draw(canvas)
+            canvas.restore()
+        }
+        canvas.restore()
     }
 
     /** Sasaran ketuk di titik ([x], [y]), atau -1. */
@@ -3542,6 +3724,7 @@ class ZekuKeyboardView(context: Context) : View(context) {
         val pad = dp(3f)
         if (g.back.padded(pad).contains(x, y)) return AI_T_BACK
         if (g.switchAi.padded(pad).contains(x, y)) return AI_T_SWITCH
+        if (g.history.padded(pad).contains(x, y)) return AI_T_HISTORY
         if (aiMode == 1) {
             // Daftar AI: nomor baris di titik sentuh.
             if (y < topExtra || y > height - bottomPad) return -1
@@ -3549,8 +3732,18 @@ class ZekuKeyboardView(context: Context) : View(context) {
             return if (index in aiConnections.indices) AI_T_ROW + index else -1
         }
         if (aiMode == 2) {
-            // Balasan: seluruh area bisa diketuk untuk kembali mengetik pertanyaan baru.
+            if (aiOutputSelected) {
+                // Sedang disorot: cuma tombol Salin yang beraksi, ketuk di luar itu membatalkan sorotan.
+                val bar = aiCopyToolbarRect(aiHistoryArea())
+                if (bar.padded(dp(6f)).contains(x, y)) return AI_T_COPY
+                return if (y >= topExtra && y <= height - bottomPad) AI_T_DESELECT else -1
+            }
+            // Belum disorot: seluruh area bisa diketuk untuk kembali mengetik pertanyaan baru.
             return if (y >= topExtra && y <= height - bottomPad) AI_T_OUTPUT else -1
+        }
+        if (aiMode == 3) {
+            // Riwayat: cuma tombol "pakai lagi" di tiap entri yang bisa diketuk (area lain buat menggulir saja).
+            return aiHistoryReuseTargetAt(x, y)
         }
         return if (aiInput.isNotBlank() && aiState != AI_BUSY && g.send.padded(pad).contains(x, y)) AI_T_SEND else -1
     }
@@ -3563,19 +3756,31 @@ class ZekuKeyboardView(context: Context) : View(context) {
         aiLastY = y
         aiScrolling = false
         aiTarget = aiTargetAt(x, y)
+        // Tekan-lama di balasan (belum disorot) mulai menyorot seluruh teksnya.
+        if (aiMode == 2 && !aiOutputSelected && aiState == AI_IDLE && aiOutput.isNotEmpty()) {
+            repeatHandler.postDelayed(aiOutputLpRunnable, longPressDelay)
+        }
         invalidate()
     }
 
     private fun aiMove(x: Float, y: Float) {
         aiLastX = x
-        if (aiMode == 1 && (aiScrolling || aiDownY >= topExtra)) {
-            // Menggulir daftar AI.
+        if (aiMode == 2 && !aiOutputSelected && abs(y - aiDownY) > touchSlop) {
+            // Jari bergeser sebelum tekan-lama tercapai: batalkan, ini bukan tekan diam.
+            repeatHandler.removeCallbacks(aiOutputLpRunnable)
+        }
+        if ((aiMode == 1 || aiMode == 3) && (aiScrolling || aiDownY >= topExtra)) {
+            // Menggulir daftar AI atau riwayat chat.
             if (!aiScrolling && abs(y - aiDownY) > touchSlop) {
                 aiScrolling = true
                 aiTarget = -1
             }
             if (aiScrolling) {
-                aiListScroll = (aiListScroll - (y - aiLastY)).coerceIn(0f, aiListScrollMax())
+                if (aiMode == 1) {
+                    aiListScroll = (aiListScroll - (y - aiLastY)).coerceIn(0f, aiListScrollMax())
+                } else {
+                    aiHistoryScroll = (aiHistoryScroll - (y - aiLastY)).coerceIn(0f, aiHistoryScrollMax())
+                }
                 invalidate()
             }
             aiLastY = y
@@ -3589,6 +3794,7 @@ class ZekuKeyboardView(context: Context) : View(context) {
     }
 
     private fun aiUp() {
+        repeatHandler.removeCallbacks(aiOutputLpRunnable)
         val target = aiTarget
         val scrolled = aiScrolling
         aiPointer = -1
@@ -3603,18 +3809,50 @@ class ZekuKeyboardView(context: Context) : View(context) {
 
     private fun aiAction(target: Int) {
         when (target) {
-            // Kembali: tutup daftar AI atau balasan dulu bila terbuka, baru tutup mode Tanya AI.
+            // Kembali: tutup daftar AI/balasan/riwayat dulu bila terbuka, baru tutup mode Tanya AI.
             AI_T_BACK -> if (aiMode != 0) aiBackToInput() else closeAi()
             AI_T_SWITCH -> aiToggleList()
             AI_T_SEND -> aiRun()
             AI_T_OUTPUT -> aiBackToInput()
-            else -> if (target >= AI_T_ROW) aiChoose(target - AI_T_ROW)
+            AI_T_HISTORY -> aiToggleHistory()
+            AI_T_COPY -> aiCopyOutput()
+            AI_T_DESELECT -> { aiOutputSelected = false; invalidate() }
+            else -> when {
+                target >= AI_T_REUSE_ROW -> aiReuseQuestion(target - AI_T_REUSE_ROW)
+                target >= AI_T_ROW -> aiChoose(target - AI_T_ROW)
+            }
         }
     }
 
-    /** Kembali ke kolom ketik pertanyaan (dari daftar AI atau dari balasan), tanpa menutup mode Tanya AI. */
+    /** Tekan-lama pada balasan AI: sorot seluruh teksnya dan munculkan tombol Salin. */
+    private fun aiOutputLongPress() {
+        if (!aiOpen || aiMode != 2 || aiState != AI_IDLE || aiOutput.isEmpty()) return
+        aiOutputSelected = true
+        aiTarget = -1
+        if (vibrateOn) vibrate()
+        invalidate()
+    }
+
+    /** Salin seluruh teks balasan ke clipboard sistem, lalu sembunyikan sorotan+tombolnya. */
+    private fun aiCopyOutput() {
+        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+        cm?.setPrimaryClip(ClipData.newPlainText("ZekuBoard AI", aiOutput))
+        aiOutputSelected = false
+        invalidate()
+    }
+
+    /** Pil tombol "Salin", mengambang di bagian bawah panel balasan. */
+    private fun aiCopyToolbarRect(area: RectF): RectF {
+        val w = dp(100f)
+        val h = dp(40f)
+        val top = area.bottom - h - dp(14f)
+        return RectF(area.centerX() - w / 2f, top, area.centerX() + w / 2f, top + h)
+    }
+
+    /** Kembali ke kolom ketik pertanyaan (dari daftar AI, balasan, atau riwayat), tanpa menutup mode Tanya AI. */
     private fun aiBackToInput() {
         aiMode = 0
+        aiOutputSelected = false
         invalidate()
     }
 
@@ -3627,6 +3865,31 @@ class ZekuKeyboardView(context: Context) : View(context) {
         aiMode = 1
         val index = aiConnections.indexOfFirst { it.id == aiActiveId }.coerceAtLeast(0)
         aiListScroll = (index * aiRowHeight() - aiRowHeight() * 2).coerceIn(0f, aiListScrollMax())
+        invalidate()
+    }
+
+    private fun aiToggleHistory() {
+        if (aiMode == 3) {
+            aiMode = 0
+            invalidate()
+            return
+        }
+        aiMode = 3
+        aiHistoryScroll = 0f
+        AiChatHistoryStore.loadAsync(context) {
+            aiHistoryEntries = AiChatHistoryStore.entriesNewestFirst()
+            aiRecomputeHistoryLayout()
+            if (aiOpen) invalidate()
+        }
+        invalidate()
+    }
+
+    /** Isi ulang kolom ketik dengan pertanyaan dari entri riwayat nomor [index], lalu kembali ke mode ketik. */
+    private fun aiReuseQuestion(index: Int) {
+        val entry = aiHistoryEntries.getOrNull(index) ?: return
+        aiInput.setLength(0)
+        aiInput.append(entry.question)
+        aiMode = 0
         invalidate()
     }
 
@@ -3655,6 +3918,7 @@ class ZekuKeyboardView(context: Context) : View(context) {
         }
         aiState = AI_BUSY
         aiMode = 2
+        aiOutputSelected = false
         val id = ++aiRequestId
         invalidate()
         AiChatHelper.ask(conn, question) { res ->
@@ -3662,6 +3926,10 @@ class ZekuKeyboardView(context: Context) : View(context) {
             if (res.status == AiChatHelper.STATUS_OK) {
                 AiConnectionStore.recordUsage(conn.id)
                 AiConnectionStore.flush()
+                AiChatHistoryStore.loadAsync(context) {
+                    AiChatHistoryStore.add(conn.id, conn.name, question, res.text)
+                    AiChatHistoryStore.flush()
+                }
                 aiOutput = res.text
                 aiState = AI_IDLE
             } else {
@@ -3878,7 +4146,11 @@ class ZekuKeyboardView(context: Context) : View(context) {
         const val AI_T_SWITCH = 2
         const val AI_T_SEND = 3
         const val AI_T_OUTPUT = 4
+        const val AI_T_HISTORY = 5
+        const val AI_T_COPY = 6
+        const val AI_T_DESELECT = 7
         const val AI_T_ROW = 100 // 100 + nomor AI di daftar
+        const val AI_T_REUSE_ROW = 1000 // 1000 + nomor entri riwayat (tombol "pakai lagi")
         const val MAX_AI_CHARS = 2000
 
         // Mode Ubah ukuran: apa yang sedang ditarik.

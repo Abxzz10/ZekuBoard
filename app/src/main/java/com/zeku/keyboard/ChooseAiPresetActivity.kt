@@ -20,6 +20,7 @@ class ChooseAiPresetActivity : AppCompatActivity() {
         findViewById<View>(R.id.cardCustom).setOnClickListener { choose(AiPresets.CUSTOM) }
         findViewById<View>(R.id.cardOpenAi).setOnClickListener { choose(AiPresets.OPENAI) }
         findViewById<View>(R.id.cardGemini).setOnClickListener { choose(AiPresets.GEMINI) }
+        findViewById<View>(R.id.cardClaude).setOnClickListener { choose(AiPresets.CLAUDE) }
         findViewById<View>(R.id.cardArisu).setOnClickListener { choose(AiPresets.ARISU_GEMINI) }
     }
 

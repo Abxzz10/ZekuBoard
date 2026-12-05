@@ -46,6 +46,7 @@ object AiChatHelper {
         return when (connection.presetId) {
             AiPresets.GEMINI.id -> requestGeminiNative(connection, question)
             AiPresets.ARISU_GEMINI.id -> requestArisuGemini(connection, question)
+            AiPresets.CLAUDE.id -> requestAnthropicNative(connection, question)
             else -> requestOpenAiCompatible(connection, question)
         }
     }
@@ -107,6 +108,41 @@ object AiChatHelper {
             val content = JSONObject(text).optJSONArray("candidates")
                 ?.optJSONObject(0)?.optJSONObject("content")
                 ?.optJSONArray("parts")?.optJSONObject(0)?.optString("text")
+            if (content.isNullOrBlank()) Result(STATUS_ERROR, message = "Balasan kosong")
+            else Result(STATUS_OK, text = content)
+        } catch (e: Exception) {
+            Result(STATUS_ERROR, message = "Format balasan tidak dikenali")
+        }
+    }
+
+    // ------------------------------------------------------------- Claude (Anthropic resmi)
+
+    private fun requestAnthropicNative(connection: AiConnection, question: String): Result {
+        val messages = JSONArray().put(
+            JSONObject().put("role", "user").put("content", question)
+        )
+        val body = JSONObject()
+            .put("model", connection.model.ifBlank { "claude-sonnet-4-5-20250929" })
+            .put("max_tokens", 1024)
+            .put("messages", messages)
+        if (connection.systemPrompt.isNotBlank()) {
+            body.put("system", connection.systemPrompt)
+        }
+
+        val (code, text) = postJson(
+            urlStr = connection.endpoint,
+            body = body.toString(),
+            headers = mapOf(
+                "x-api-key" to connection.apiKey,
+                "anthropic-version" to "2023-06-01"
+            ),
+            timeoutMs = DEFAULT_TIMEOUT_MS
+        )
+        if (code !in 200..299) return httpError(code, text)
+
+        return try {
+            val content = JSONObject(text).optJSONArray("content")
+                ?.optJSONObject(0)?.optString("text")
             if (content.isNullOrBlank()) Result(STATUS_ERROR, message = "Balasan kosong")
             else Result(STATUS_OK, text = content)
         } catch (e: Exception) {

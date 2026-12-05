@@ -1,5 +1,7 @@
 package com.zeku.keyboard
 
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.view.View
 import android.widget.EditText
@@ -39,6 +41,9 @@ class AddAiActivity : AppCompatActivity() {
         val inputPrompt = findViewById<EditText>(R.id.aiInputPrompt)
         val btnSave = findViewById<TextView>(R.id.aiBtnSave)
         val btnDelete = findViewById<TextView>(R.id.aiBtnDelete)
+        val guideCard = findViewById<View>(R.id.aiGuideCard)
+        val guideText = findViewById<TextView>(R.id.aiGuideText)
+        val guideLink = findViewById<TextView>(R.id.aiGuideLink)
 
         findViewById<View>(R.id.btnBack).setOnClickListener { finish() }
 
@@ -56,6 +61,22 @@ class AddAiActivity : AppCompatActivity() {
 
             modelGroup.visibility = if (p.needsModel) View.VISIBLE else View.GONE
             if (p.needsModel && p.modelHint.isNotEmpty()) inputModel.hint = p.modelHint
+
+            // Petunjuk cara dapat API key: cuma tampil kalau presetnya punya petunjuk baku.
+            if (p.guideText != null) {
+                guideCard.visibility = View.VISIBLE
+                guideText.text = p.guideText
+                guideLink.visibility = if (p.guideUrl != null) View.VISIBLE else View.GONE
+                guideLink.setOnClickListener {
+                    try {
+                        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(p.guideUrl)))
+                    } catch (e: Exception) {
+                        Toast.makeText(this, R.string.ai_form_guide_open_failed, Toast.LENGTH_SHORT).show()
+                    }
+                }
+            } else {
+                guideCard.visibility = View.GONE
+            }
         }
 
         AiConnectionStore.loadAsync(this) {

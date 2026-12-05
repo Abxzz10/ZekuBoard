@@ -268,6 +268,8 @@
     <string name="ai_busy">Menunggu balasan…</string>
     <string name="ai_error_fmt">Gagal: %1$s</string>
     <string name="ai_none_saved">Belum ada AI tersimpan. Tambahkan dulu di halaman AI.</string>
+    <string name="ai_history_empty">Belum ada riwayat chat. Kirim pertanyaan dulu lewat Tanya AI.</string>
+    <string name="ai_copy">Salin</string>
 
     <!-- Pilih preset AI (halaman sebelum form Tambah AI) -->
     <string name="title_choose_ai">Pilih AI</string>
@@ -278,8 +280,14 @@
     <string name="preset_openai_desc">Endpoint resmi OpenAI</string>
     <string name="preset_gemini_name">Google Gemini (resmi)</string>
     <string name="preset_gemini_desc">Endpoint resmi Google Gemini</string>
+    <string name="preset_claude_name">Claude (Anthropic resmi)</string>
+    <string name="preset_claude_desc">Endpoint resmi Anthropic (Claude)</string>
     <string name="preset_arisu_name">Arisu Gemini</string>
     <string name="preset_arisu_desc">Endpoint arisusoft.com</string>
+
+    <string name="ai_form_guide_title">Cara dapat API key</string>
+    <string name="ai_form_guide_link">Buka halaman API key</string>
+    <string name="ai_form_guide_open_failed">Tidak ada aplikasi browser untuk membuka link ini</string>
 
     <string name="ai_form_preset_fmt">Format: %1$s</string>
     <string name="ai_form_endpoint_locked">Endpoint sudah otomatis terisi sesuai pilihan AI, tidak bisa diubah.</string>
