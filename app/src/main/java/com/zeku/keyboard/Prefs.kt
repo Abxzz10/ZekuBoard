@@ -290,6 +290,11 @@ class Prefs(context: Context) {
         get() = readBool(KEY_GESTURE_SELECT, true)
         set(value) = writeBool(KEY_GESTURE_SELECT, value)
 
+    /** Sensitivitas gestur geser (spasi & Shift+hapus), persen. Lebih tinggi = lebih sensitif. */
+    var gestureSensitivity: Int
+        get() = readInt(KEY_GESTURE_SENSITIVITY, GESTURE_SENSITIVITY_DEFAULT, GESTURE_SENSITIVITY_MIN, GESTURE_SENSITIVITY_MAX)
+        set(value) = writeInt(KEY_GESTURE_SENSITIVITY, value, GESTURE_SENSITIVITY_MIN, GESTURE_SENSITIVITY_MAX)
+
     // ---------------------------------------------------------- Pengetuk tombol
 
     var charPreview: Boolean
@@ -390,6 +395,12 @@ class Prefs(context: Context) {
         const val VOLUME_DEFAULT = 100
         const val VOLUME_STEP = 5
 
+        // Sensitivitas gestur geser (spasi & Shift+hapus), dalam persen.
+        const val GESTURE_SENSITIVITY_MIN = 50
+        const val GESTURE_SENSITIVITY_MAX = 200
+        const val GESTURE_SENSITIVITY_DEFAULT = 100
+        const val GESTURE_SENSITIVITY_STEP = 10
+
         const val LP_DELAY_MIN = 100
         const val LP_DELAY_MAX = 1000
         const val LP_DELAY_DEFAULT = 350
@@ -405,6 +416,7 @@ class Prefs(context: Context) {
         private const val KEY_KB_OFFSET = "kb_offset_dp"
         private const val KEY_GESTURE_SPACE = "gesture_space"
         private const val KEY_GESTURE_SELECT = "gesture_select"
+        private const val KEY_GESTURE_SENSITIVITY = "gesture_sensitivity"
 
         private const val KEY_NUMBER_ROW = "number_row"
         private const val KEY_NUMBER_ROW_SYMBOLS = "number_row_symbols"
@@ -444,6 +456,7 @@ class Prefs(context: Context) {
         /** Semua kunci pengaturan mengetik (semua kecuali tema). */
         private val TYPING_KEYS = listOf(
             KEY_VIBRATE, KEY_SOUND, KEY_HEIGHT, KEY_KB_OFFSET, KEY_GESTURE_SPACE, KEY_GESTURE_SELECT,
+            KEY_GESTURE_SENSITIVITY,
             KEY_NUMBER_ROW, KEY_NUMBER_ROW_SYMBOLS, KEY_COMMA, KEY_PERIOD,
             KEY_LP_NUMBERS, KEY_FONT, KEY_WIDTH, KEY_ONE_HAND,
             KEY_AUTO_CAP, KEY_SENTENCE_CAP, KEY_DOUBLE_SPACE, KEY_AUTO_SPACE,

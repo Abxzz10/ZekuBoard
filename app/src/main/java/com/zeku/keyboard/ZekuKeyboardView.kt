@@ -168,6 +168,7 @@ class ZekuKeyboardView(context: Context) : View(context) {
     private var soundOn = false
     private var gestureSpaceOn = true
     private var gestureSelectOn = true
+    private var gestureSensitivity = Prefs.GESTURE_SENSITIVITY_DEFAULT
     private var longPressNumbersOn = true
     private var longPressDelay = Prefs.LP_DELAY_DEFAULT.toLong()
     private var vibrateMs = Prefs.STRENGTH_DEFAULT.toLong()
@@ -412,6 +413,7 @@ class ZekuKeyboardView(context: Context) : View(context) {
         soundOn = prefs.sound
         gestureSpaceOn = prefs.gestureSpace
         gestureSelectOn = prefs.gestureSelect
+        gestureSensitivity = prefs.gestureSensitivity
         longPressNumbersOn = prefs.longPressNumbers
         longPressDelay = prefs.longPressDelay.toLong()
         vibrateMs = prefs.vibrateStrength.toLong()
@@ -3951,6 +3953,11 @@ class ZekuKeyboardView(context: Context) : View(context) {
 
     // ------------------------------------------------------------ Gestur spasi
 
+    /** Jarak (dp) per langkah, disesuaikan sensitivitas: makin tinggi persen, makin kecil jaraknya. */
+    private fun scaledStepDp(baseDp: Float): Float =
+        (baseDp * Prefs.GESTURE_SENSITIVITY_DEFAULT / gestureSensitivity.coerceAtLeast(1))
+            .coerceAtLeast(2f)
+
     private fun moveSpace(x: Float) {
         val dx = x - spaceStartX
         if (!spaceActive) {
@@ -3964,7 +3971,7 @@ class ZekuKeyboardView(context: Context) : View(context) {
                 invalidate()
             }
         }
-        val steps = (dx / dp(SPACE_STEP_DP)).toInt()
+        val steps = (dx / dp(scaledStepDp(SPACE_STEP_DP))).toInt()
         val delta = steps - spaceApplied
         if (delta != 0) {
             spaceApplied = steps
@@ -4009,7 +4016,7 @@ class ZekuKeyboardView(context: Context) : View(context) {
 
     private fun moveSelect(x: Float) {
         if (!selActive) return
-        val chars = ((x - selStartX) / dp(SELECT_STEP_DP)).toInt()
+        val chars = ((x - selStartX) / dp(scaledStepDp(SELECT_STEP_DP))).toInt()
         if (chars != selLast) {
             selLast = chars
             listener?.onSelectChange(chars)

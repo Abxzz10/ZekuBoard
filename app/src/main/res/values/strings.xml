@@ -146,13 +146,13 @@
     <string name="clip_selected_fmt">%1$d dipilih</string>
     <string name="clip_empty">Belum ada yang disalin. Teks yang kamu salin akan muncul di sini.</string>
     <string name="pref_emoji_title">Emoji</string>
-    <string name="pref_emoji_desc">Tekan lama tombol koma untuk membuka emoji. Lama tekannya mengikuti Durasi tekan lama. Bila tombol koma disembunyikan, tekan lama tombol 123 atau ABC.</string>
+    <string name="pref_emoji_desc">Tekan lama tombol koma untuk membuka emoji</string>
     <string name="emoji_empty">Belum ada emoji terbaru</string>
     <string name="pref_tools_title">Tools keyboard</string>
-    <string name="pref_tools_desc">Bilah alat di atas tombol. Tampil saat kolom teks dibuka atau kosong, dan saat tidak ada saran. Isinya papan klip; alat lain menyusul.</string>
+    <string name="pref_tools_desc">Bilah alat di atas tombol: papan klip dan lainnya</string>
     <string name="pref_suggest_title">Kolom saran kata</string>
-    <string name="pref_suggest_desc">Saran kata di atas tombol: melengkapi kata yang diketik, memperbaiki salah ketik, dan menebak kata berikutnya. Ketuk saran untuk memasukkannya. Bila Tools juga menyala, keduanya bergantian di bilah yang sama.</string>
-    <string name="sec_shortcuts">Pintasan</string>
+    <string name="pref_suggest_desc">Saran kata di atas tombol saat mengetik</string>
+    <string name="sec_shortcuts">Gestur Geser</string>
     <string name="sec_feedback">Pengetuk tombol</string>
 
     <string name="pref_number_row_title">Baris angka</string>
@@ -164,7 +164,7 @@
     <string name="pref_period_title">Tombol titik</string>
     <string name="pref_period_desc">Tampilkan di layar huruf. Di layar simbol tetap ada.</string>
     <string name="pref_lp_numbers_title">Tekan lama untuk angka</string>
-    <string name="pref_lp_numbers_desc">Tekan lama huruf Q sampai P memasukkan angka 1 sampai 0. Tidak bisa menyala bersamaan dengan Baris angka.</string>
+    <string name="pref_lp_numbers_desc">Tekan lama Q-P memasukkan angka. Tidak bisa bareng Baris angka.</string>
 
     <string name="pref_font_title">Ukuran font</string>
     <string name="pref_font_desc">Ukuran tulisan di tombol</string>
@@ -194,6 +194,8 @@
     <string name="gesture_space_desc">Tahan spasi, lalu geser kiri atau kanan</string>
     <string name="gesture_select_title">Shift + hapus untuk blok</string>
     <string name="gesture_select_desc">Tahan Shift dan hapus, geser untuk memblok, lepas hapus untuk menghapus blok</string>
+    <string name="pref_gesture_sensitivity_title">Sensitivitas geser</string>
+    <string name="pref_gesture_sensitivity_desc">Berlaku untuk kedua gestur di atas</string>
 
     <string name="pref_preview_title">Pratinjau karakter</string>
     <string name="pref_preview_desc">Gelembung huruf di atas tombol yang ditekan</string>

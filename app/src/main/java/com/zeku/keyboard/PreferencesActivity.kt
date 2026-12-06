@@ -171,6 +171,11 @@ class PreferencesActivity : AppCompatActivity() {
             shortcuts, R.string.gesture_select_title, R.string.gesture_select_desc,
             { prefs.gestureSelect }, { prefs.gestureSelect = it }
         )
+        addSlider(
+            shortcuts, R.string.pref_gesture_sensitivity_title, R.string.pref_gesture_sensitivity_desc,
+            Prefs.GESTURE_SENSITIVITY_MIN, Prefs.GESTURE_SENSITIVITY_MAX, Prefs.GESTURE_SENSITIVITY_STEP,
+            { prefs.gestureSensitivity }, { prefs.gestureSensitivity = it }
+        )
 
         // Pengetuk tombol
         addSection(R.string.sec_feedback)
