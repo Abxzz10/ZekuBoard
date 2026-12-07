@@ -62,7 +62,24 @@
     <string name="tools_card_desc">Atur papan klip, kontrol kursor, dan alat lainnya di bilah atas keyboard</string>
     <string name="sub_tools">Atur alat di bilah atas keyboard. Perubahan langsung dipakai keyboard.</string>
     <string name="pref_card_title">Preferences Typing</string>
-    <string name="pref_card_desc">Atur tombol, tampilan, pintasan, getar, dan suara</string>
+    <string name="pref_card_desc">Atur tombol, tampilan, dan pintasan</string>
+
+    <!-- Halaman baru: Feedback Typing (getar dan suara tombol, dipindah dari Preferences Typing) -->
+    <string name="title_feedback">Feedback Typing</string>
+    <string name="feedback_card_title">Feedback Typing</string>
+    <string name="feedback_card_desc">Atur getar dan suara tombol saat mengetik</string>
+    <string name="sub_feedback">Atur umpan balik tombol saat mengetik. Perubahan langsung dipakai keyboard.</string>
+    <string name="sec_vibrate">Getar</string>
+    <string name="sec_sound">Suara</string>
+    <string name="pref_sound_package_title">Pilih suara tombol</string>
+    <string name="pref_sound_package_desc">Ganti bunyi spasi, hapus, dan tombol lain sekaligus</string>
+    <string name="dialog_sound_package_title">Pilih Suara Tombol</string>
+    <string name="sound_pkg_default_title">Bawaan</string>
+    <string name="sound_pkg_default_desc">Ikuti suara sentuh di pengaturan HP</string>
+    <string name="btn_test">Uji coba</string>
+    <string name="test_type_title">Uji Coba Suara</string>
+    <string name="test_type_desc">Ketik di sini untuk mendengar suaranya</string>
+    <string name="test_type_hint">Coba ketik di sini…</string>
 
     <string name="test_title">Coba ketik</string>
     <string name="test_hint">Ketik sesuatu di sini</string>
@@ -182,8 +199,15 @@
     <string name="onehand_right">Kanan</string>
     <string name="onehand_right_desc">Keyboard di sisi kanan, tombol pindah sisi dan ukuran normal di kiri</string>
 
+    <string name="sec_auto_type">Ketik Otomatis</string>
+    <string name="pref_double_space_title">Titik spasi ganda</string>
+    <string name="pref_double_space_desc">Ketuk spasi dua kali untuk menambahkan titik</string>
+    <string name="pref_auto_space_title">Spasi otomatis setelah tanda baca</string>
+    <string name="pref_auto_space_desc">Tambahkan spasi otomatis setelah tanda baca</string>
     <string name="pref_autocap_title">Huruf kapital otomatis</string>
     <string name="pref_autocap_desc">Huruf besar di awal kalimat, sesuai permintaan kolom teks</string>
+    <string name="pref_sentencecap_title">Kapital setelah kalimat</string>
+    <string name="pref_sentencecap_desc">Tetap kapital walau kolom teks tidak memintanya</string>
     <string name="pref_sentence_title">Kapital setelah akhir kalimat</string>
     <string name="pref_sentence_desc">Huruf besar setelah titik, tanda tanya, tanda seru, atau baris baru. Butuh huruf kapital otomatis.</string>
     <string name="pref_double_space_title">Titik dengan spasi ganda</string>

@@ -165,9 +165,34 @@ class ZekuIME : InputMethodService(), ZekuKeyboardView.Listener {
         }
         // Spasi atau tanda baca menutup sebuah kata: catat kata itu sebelum teks baru masuk.
         if (isWordBoundary(text)) learnWordBeforeCursor()
-        currentInputConnection?.commitText(text, 1)
+        val ic = currentInputConnection
+        if (text == " " && prefs.doubleSpacePeriod && endsWithSingleSpaceAfterWord(ic)) {
+            ic?.deleteSurroundingText(1, 0)
+            ic?.commitText(". ", 1)
+        } else if (prefs.autoSpacePunct && text.length == 1 && text[0].isLetter() && endsWithUnspacedPunct(ic)) {
+            ic?.commitText(" $text", 1)
+        } else {
+            ic?.commitText(text, 1)
+        }
         refreshAutoShift()
         refreshSuggestions()
+    }
+
+    /** Teks sebelum kursor berakhir "kata spasi" (bukan sudah dua spasi atau awal teks). */
+    private fun endsWithSingleSpaceAfterWord(ic: InputConnection?): Boolean {
+        val before = ic?.getTextBeforeCursor(2, 0)?.toString() ?: return false
+        return before.length == 2 && before[1] == ' ' && before[0] != ' '
+    }
+
+    /** Karakter tepat sebelum kursor tanda baca akhir kalimat tanpa spasi (dan bukan angka desimal). */
+    private fun endsWithUnspacedPunct(ic: InputConnection?): Boolean {
+        val before = ic?.getTextBeforeCursor(2, 0)?.toString() ?: return false
+        if (before.isEmpty()) return false
+        val last = before.last()
+        if (last !in ".,!?;:") return false
+        val prev = before.getOrNull(before.length - 2)
+        if (last == '.' && prev != null && prev.isDigit()) return false // angka desimal, mis. "3.14"
+        return true
     }
 
     /** Ketuk saran: kata yang sedang diketik diganti kata utuh, lalu diberi satu spasi. */
@@ -564,17 +589,27 @@ class ZekuIME : InputMethodService(), ZekuKeyboardView.Listener {
         }
     }
 
-    /** Huruf besar otomatis di awal kalimat, sesuai permintaan kolom teks. */
+    /** Huruf besar otomatis di awal kalimat, sesuai permintaan kolom teks, atau dipaksa oleh [Prefs.sentenceCap]. */
     private fun refreshAutoShift() {
         val view = keyboardView ?: return
         if (view.shiftState == ShiftState.LOCK) return
         val info = currentInputEditorInfo ?: return
-        val caps = if (info.inputType == InputType.TYPE_NULL) {
-            0
+        val requested = if (!prefs.autoCap || info.inputType == InputType.TYPE_NULL) {
+            false
         } else {
-            currentInputConnection?.getCursorCapsMode(info.inputType) ?: 0
+            (currentInputConnection?.getCursorCapsMode(info.inputType) ?: 0) != 0
         }
-        view.applyShift(if (caps != 0) ShiftState.ONCE else ShiftState.OFF)
+        val forced = prefs.sentenceCap && info.inputType != InputType.TYPE_NULL && isAtSentenceStart()
+        view.applyShift(if (requested || forced) ShiftState.ONCE else ShiftState.OFF)
+    }
+
+    /** Kursor tepat di awal kalimat (awal teks, atau setelah . ! ? dan satu spasi/baris baru). */
+    private fun isAtSentenceStart(): Boolean {
+        val before = currentInputConnection?.getTextBeforeCursor(3, 0)?.toString() ?: return true
+        if (before.isEmpty()) return true
+        val trimmed = before.trimEnd(' ')
+        if (trimmed.isEmpty()) return true
+        return trimmed.last() in ".!?" || before.last() == '\n'
     }
 
     private fun startLayoutFor(inputType: Int): LayoutMode =

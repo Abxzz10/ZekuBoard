@@ -55,6 +55,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnStep2: TextView
     private lateinit var cardPrefs: View
     private lateinit var cardTools: View
+    private lateinit var cardFeedback: View
     private lateinit var cardDownloads: View
 
     private lateinit var optDark: View
@@ -119,6 +120,7 @@ class MainActivity : AppCompatActivity() {
         btnStep2 = findViewById(R.id.btnStep2)
         cardPrefs = findViewById(R.id.cardPrefs)
         cardTools = findViewById(R.id.cardTools)
+        cardFeedback = findViewById(R.id.cardFeedback)
         cardDownloads = findViewById(R.id.cardDownloads)
 
         optDark = findViewById(R.id.optDark)
@@ -162,6 +164,12 @@ class MainActivity : AppCompatActivity() {
             startActivity(
                 Intent(this, PreferencesActivity::class.java)
                     .putExtra(PreferencesActivity.EXTRA_PAGE, PreferencesActivity.PAGE_TOOLS)
+            )
+        }
+        cardFeedback.setOnClickListener {
+            startActivity(
+                Intent(this, PreferencesActivity::class.java)
+                    .putExtra(PreferencesActivity.EXTRA_PAGE, PreferencesActivity.PAGE_FEEDBACK)
             )
         }
 

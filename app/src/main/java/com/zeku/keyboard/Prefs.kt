@@ -323,6 +323,11 @@ class Prefs(context: Context) {
         get() = readInt(KEY_SOUND_VOLUME, VOLUME_DEFAULT, VOLUME_MIN, VOLUME_MAX)
         set(value) = writeInt(KEY_SOUND_VOLUME, value, VOLUME_MIN, VOLUME_MAX)
 
+    /** Paket suara tombol yang dipakai (lihat [SoundPackages]). */
+    var soundPackage: String
+        get() = sp.getString(KEY_SOUND_PACKAGE, SoundPackages.DEFAULT_ID) ?: SoundPackages.DEFAULT_ID
+        set(value) = sp.edit().putString(KEY_SOUND_PACKAGE, value).apply()
+
     /** Durasi tekan lama (ms): tekan lama huruf dan awal hapus berulang. */
     var longPressDelay: Int
         get() = readInt(KEY_LP_DELAY, LP_DELAY_DEFAULT, LP_DELAY_MIN, LP_DELAY_MAX)
@@ -435,6 +440,7 @@ class Prefs(context: Context) {
         private const val KEY_KEY_POPUP = "key_popup"
         private const val KEY_VIBRATE_STRENGTH = "vibrate_strength"
         private const val KEY_SOUND_VOLUME = "sound_volume"
+        private const val KEY_SOUND_PACKAGE = "sound_package"
         private const val KEY_LP_DELAY = "long_press_delay"
         private const val KEY_TOOLS_BAR = "tools_bar"
         private const val KEY_LEARN_TYPING = "learn_typing"
@@ -462,7 +468,7 @@ class Prefs(context: Context) {
             KEY_AUTO_CAP, KEY_SENTENCE_CAP, KEY_DOUBLE_SPACE, KEY_AUTO_SPACE,
             KEY_CHAR_PREVIEW, KEY_KEY_POPUP, KEY_VIBRATE_STRENGTH, KEY_SOUND_VOLUME,
             KEY_LP_DELAY, KEY_TOOLS_BAR, KEY_SUGGESTION_BAR, KEY_LEARN_TYPING, KEY_EMOJI, KEY_CLIPBOARD,
-            KEY_CLIP_EXPIRE, KEY_CLIP_DAYS, KEY_CURSOR_TOOL, KEY_CURSOR_REPEAT
+            KEY_CLIP_EXPIRE, KEY_CLIP_DAYS, KEY_CURSOR_TOOL, KEY_CURSOR_REPEAT, KEY_SOUND_PACKAGE
         )
     }
 }

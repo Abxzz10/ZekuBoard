@@ -169,6 +169,7 @@ class ZekuKeyboardView(context: Context) : View(context) {
     private var gestureSpaceOn = true
     private var gestureSelectOn = true
     private var gestureSensitivity = Prefs.GESTURE_SENSITIVITY_DEFAULT
+    private var fontScale = Prefs.FONT_DEFAULT / 100f
     private var longPressNumbersOn = true
     private var longPressDelay = Prefs.LP_DELAY_DEFAULT.toLong()
     private var vibrateMs = Prefs.STRENGTH_DEFAULT.toLong()
@@ -414,6 +415,7 @@ class ZekuKeyboardView(context: Context) : View(context) {
         gestureSpaceOn = prefs.gestureSpace
         gestureSelectOn = prefs.gestureSelect
         gestureSensitivity = prefs.gestureSensitivity
+        fontScale = prefs.font / 100f
         longPressNumbersOn = prefs.longPressNumbers
         longPressDelay = prefs.longPressDelay.toLong()
         vibrateMs = prefs.vibrateStrength.toLong()
@@ -838,7 +840,7 @@ class ZekuKeyboardView(context: Context) : View(context) {
     }
 
     private fun drawLabel(canvas: Canvas, rect: RectF, text: String, size: Float) {
-        textPaint.textSize = size
+        textPaint.textSize = size * fontScale
         textPaint.color = palette.text
         val y = rect.centerY() - (textPaint.ascent() + textPaint.descent()) / 2f
         canvas.drawText(text, rect.centerX(), y, textPaint)
@@ -4078,6 +4080,16 @@ class ZekuKeyboardView(context: Context) : View(context) {
     }
 
     private fun playSound(type: KeyType) {
+        // Paket yang sedang diuji coba (bila ada) didahulukan daripada paket tersimpan.
+        val pkg = SoundPackages.byId(SoundTestOverride.activePackageId ?: prefs.soundPackage)
+        when (pkg.id) {
+            // Satu-satunya paket sekarang: ikut suara sentuh bawaan sistem Android.
+            // Paket custom (file sendiri) menyusul di sini saat sudah tersedia.
+            else -> playSystemSound(type)
+        }
+    }
+
+    private fun playSystemSound(type: KeyType) {
         val effect = when (type) {
             KeyType.SPACE -> AudioManager.FX_KEYPRESS_SPACEBAR
             KeyType.DELETE -> AudioManager.FX_KEYPRESS_DELETE

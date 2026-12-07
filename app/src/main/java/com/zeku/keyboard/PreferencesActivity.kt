@@ -41,11 +41,16 @@ class PreferencesActivity : AppCompatActivity() {
     private var rowCursorRepeat: View? = null
     private var swClipShots: MaterialSwitch? = null
 
+    // Baris "Pilih suara tombol" di halaman Feedback Typing: deskripsinya menampilkan nama paket aktif.
+    private var rowSoundPackage: View? = null
+
     private val vibrator: Vibrator? by lazy { createVibrator() }
 
-    // Activity yang sama dipakai untuk tiga halaman: Preferences Typing, Tools Keyboard, dan Paket Unduhan.
+    // Activity yang sama dipakai untuk empat halaman: Preferences Typing, Tools Keyboard,
+    // Paket Unduhan, dan Feedback Typing.
     private var toolsPage = false
     private var downloadsPage = false
+    private var feedbackPage = false
 
     // Status tiap bahasa di Paket Unduhan: 0 belum diunduh, 1 mengunduh, 2 terunduh, 3 gagal.
     private val dlState = HashMap<String, Int>()
@@ -56,6 +61,7 @@ class PreferencesActivity : AppCompatActivity() {
         prefs = Prefs(this)
         toolsPage = intent.getStringExtra(EXTRA_PAGE) == PAGE_TOOLS
         downloadsPage = intent.getStringExtra(EXTRA_PAGE) == PAGE_DOWNLOADS
+        feedbackPage = intent.getStringExtra(EXTRA_PAGE) == PAGE_FEEDBACK
         setContentView(R.layout.activity_preferences)
         applySystemBars()
 
@@ -64,6 +70,7 @@ class PreferencesActivity : AppCompatActivity() {
                 when {
                     toolsPage -> R.string.title_tools
                     downloadsPage -> R.string.title_downloads
+                    feedbackPage -> R.string.title_feedback
                     else -> R.string.title_preferences
                 }
             )
@@ -72,6 +79,7 @@ class PreferencesActivity : AppCompatActivity() {
         when {
             toolsPage -> buildToolsPage()
             downloadsPage -> buildDownloadsPage()
+            feedbackPage -> buildFeedbackPage()
             else -> buildPage()
         }
     }
@@ -105,6 +113,26 @@ class PreferencesActivity : AppCompatActivity() {
             { prefs.periodKey }, { prefs.periodKey = it }
         )
 
+        // Ketik otomatis: spasi, titik, dan huruf kapital
+        addSection(R.string.sec_auto_type)
+        val autoType = newCard()
+        addSwitch(
+            autoType, R.string.pref_double_space_title, R.string.pref_double_space_desc,
+            { prefs.doubleSpacePeriod }, { prefs.doubleSpacePeriod = it }
+        )
+        addSwitch(
+            autoType, R.string.pref_auto_space_title, R.string.pref_auto_space_desc,
+            { prefs.autoSpacePunct }, { prefs.autoSpacePunct = it }
+        )
+        addSwitch(
+            autoType, R.string.pref_autocap_title, R.string.pref_autocap_desc,
+            { prefs.autoCap }, { prefs.autoCap = it }
+        )
+        addSwitch(
+            autoType, R.string.pref_sentencecap_title, R.string.pref_sentencecap_desc,
+            { prefs.sentenceCap }, { prefs.sentenceCap = it }
+        )
+
         // Tekan lama
         addSection(R.string.sec_long_press)
         val longPress = newCard()
@@ -135,6 +163,11 @@ class PreferencesActivity : AppCompatActivity() {
             display, R.string.height_title, R.string.pref_height_desc,
             Prefs.HEIGHT_MIN, Prefs.HEIGHT_MAX, Prefs.HEIGHT_STEP,
             { prefs.heightPercent }, { prefs.heightPercent = it }
+        )
+        addSlider(
+            display, R.string.pref_font_title, R.string.pref_font_desc,
+            Prefs.FONT_MIN, Prefs.FONT_MAX, Prefs.FONT_STEP,
+            { prefs.font }, { prefs.font = it }
         )
 
         // Bilah atas: tempat Tools keyboard dan kolom saran kata (isinya menyusul)
@@ -176,12 +209,24 @@ class PreferencesActivity : AppCompatActivity() {
             Prefs.GESTURE_SENSITIVITY_MIN, Prefs.GESTURE_SENSITIVITY_MAX, Prefs.GESTURE_SENSITIVITY_STEP,
             { prefs.gestureSensitivity }, { prefs.gestureSensitivity = it }
         )
+    }
 
-        // Pengetuk tombol
-        addSection(R.string.sec_feedback)
-        val feedback = newCard()
+    /**
+     * Halaman Feedback Typing: getar dan suara tombol (dipindah dari Preferences Typing,
+     * dulu satu section "Pengetuk tombol"), sekarang dipisah jadi 2 kelompok kartu.
+     */
+    private fun buildFeedbackPage() {
+        val intro = addSection(R.string.sub_feedback)
+        (intro.layoutParams as LinearLayout.LayoutParams).apply {
+            topMargin = 0
+            bottomMargin = dp(2)
+        }
+
+        // Getar
+        addSection(R.string.sec_vibrate)
+        val vibrateCard = newCard()
         addSwitch(
-            feedback, R.string.vibrate_title, R.string.vibrate_desc,
+            vibrateCard, R.string.vibrate_title, R.string.vibrate_desc,
             { prefs.vibrate },
             {
                 prefs.vibrate = it
@@ -189,7 +234,7 @@ class PreferencesActivity : AppCompatActivity() {
             }
         )
         val vibrateRow = addSlider(
-            feedback, R.string.pref_vibrate_strength_title, R.string.pref_vibrate_strength_desc,
+            vibrateCard, R.string.pref_vibrate_strength_title, R.string.pref_vibrate_strength_desc,
             Prefs.STRENGTH_MIN, Prefs.STRENGTH_MAX, Prefs.STRENGTH_STEP,
             { prefs.vibrateStrength }, { prefs.vibrateStrength = it },
             R.string.ms_fmt,
@@ -198,8 +243,11 @@ class PreferencesActivity : AppCompatActivity() {
         rowVibrate = vibrateRow
         setRowEnabled(vibrateRow, prefs.vibrate)
 
+        // Suara
+        addSection(R.string.sec_sound)
+        val soundCard = newCard()
         addSwitch(
-            feedback, R.string.sound_title, R.string.sound_desc,
+            soundCard, R.string.sound_title, R.string.sound_desc,
             { prefs.sound },
             {
                 prefs.sound = it
@@ -207,13 +255,57 @@ class PreferencesActivity : AppCompatActivity() {
             }
         )
         val volumeRow = addSlider(
-            feedback, R.string.pref_volume_title, R.string.pref_volume_desc,
+            soundCard, R.string.pref_volume_title, R.string.pref_volume_desc,
             Prefs.VOLUME_MIN, Prefs.VOLUME_MAX, Prefs.VOLUME_STEP,
             { prefs.soundVolume }, { prefs.soundVolume = it },
             onRelease = { previewSound(prefs.soundVolume) }
         )
         rowVolume = volumeRow
         setRowEnabled(volumeRow, prefs.sound)
+
+        val packageRow = addAction(
+            soundCard, R.string.pref_sound_package_title, R.string.pref_sound_package_desc
+        ) { showSoundPackageDialog() }
+        rowSoundPackage = packageRow
+        refreshSoundPackageDesc()
+    }
+
+    /** Tampilkan nama paket suara aktif di bawah judul baris "Pilih suara tombol". */
+    private fun refreshSoundPackageDesc() {
+        val row = rowSoundPackage ?: return
+        val pkg = SoundPackages.byId(prefs.soundPackage)
+        row.findViewById<TextView>(R.id.prefDesc).text = getString(pkg.nameRes)
+    }
+
+    /** Dialog pemilih paket suara tombol, gaya pemilih nada dering: tiap paket punya tombol Uji coba. */
+    private fun showSoundPackageDialog() {
+        val list = layoutInflater.inflate(R.layout.dialog_sound_packages, null) as LinearLayout
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(R.string.dialog_sound_package_title)
+            .setView(list)
+            .setNegativeButton(R.string.btn_cancel, null)
+            .create()
+
+        for (pkg in SoundPackages.ALL) {
+            val row = layoutInflater.inflate(R.layout.item_sound_package, list, false)
+            row.findViewById<TextView>(R.id.pkgName).setText(pkg.nameRes)
+            row.findViewById<TextView>(R.id.pkgDesc).setText(pkg.descRes)
+            row.setOnClickListener {
+                prefs.soundPackage = pkg.id
+                refreshSoundPackageDesc()
+                dialog.dismiss()
+            }
+            row.findViewById<View>(R.id.pkgTest).setOnClickListener {
+                startActivity(
+                    Intent(this, TestTypeActivity::class.java)
+                        .putExtra(TestTypeActivity.EXTRA_PACKAGE_ID, pkg.id)
+                )
+            }
+            if (list.childCount > 0) addDivider(list)
+            list.addView(row)
+        }
+
+        dialog.show()
     }
 
     // ------------------------------------------------------------ Pembuat baris
@@ -279,7 +371,7 @@ class PreferencesActivity : AppCompatActivity() {
         @StringRes title: Int,
         @StringRes desc: Int,
         onClick: () -> Unit
-    ) {
+    ): View {
         val row = layoutInflater.inflate(R.layout.item_pref_switch, card, false)
         row.findViewById<View>(R.id.prefSwitch).visibility = View.GONE
         row.findViewById<TextView>(R.id.prefTitle).setText(title)
@@ -288,6 +380,7 @@ class PreferencesActivity : AppCompatActivity() {
 
         if (card.childCount > 0) addDivider(card)
         card.addView(row)
+        return row
     }
 
     private fun confirmClearLearned() {
@@ -578,5 +671,8 @@ class PreferencesActivity : AppCompatActivity() {
 
         /** Isi: [PAGE_DOWNLOADS] untuk halaman Paket Unduhan. */
         const val PAGE_DOWNLOADS = "downloads"
+
+        /** Isi: [PAGE_FEEDBACK] untuk halaman Feedback Typing (getar dan suara tombol). */
+        const val PAGE_FEEDBACK = "feedback"
     }
 }
