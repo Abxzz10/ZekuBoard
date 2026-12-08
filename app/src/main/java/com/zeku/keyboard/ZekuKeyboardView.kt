@@ -415,7 +415,7 @@ class ZekuKeyboardView(context: Context) : View(context) {
         gestureSpaceOn = prefs.gestureSpace
         gestureSelectOn = prefs.gestureSelect
         gestureSensitivity = prefs.gestureSensitivity
-        fontScale = prefs.font / 100f
+        fontScale = prefs.fontPercent / 100f
         longPressNumbersOn = prefs.longPressNumbers
         longPressDelay = prefs.longPressDelay.toLong()
         vibrateMs = prefs.vibrateStrength.toLong()

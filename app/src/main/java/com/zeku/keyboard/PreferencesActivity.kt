@@ -167,7 +167,7 @@ class PreferencesActivity : AppCompatActivity() {
         addSlider(
             display, R.string.pref_font_title, R.string.pref_font_desc,
             Prefs.FONT_MIN, Prefs.FONT_MAX, Prefs.FONT_STEP,
-            { prefs.font }, { prefs.font = it }
+            { prefs.fontPercent }, { prefs.fontPercent = it }
         )
 
         // Bilah atas: tempat Tools keyboard dan kolom saran kata (isinya menyusul)
