@@ -210,10 +210,6 @@
     <string name="pref_sentencecap_desc">Tetap kapital walau kolom teks tidak memintanya</string>
     <string name="pref_sentence_title">Kapital setelah akhir kalimat</string>
     <string name="pref_sentence_desc">Huruf besar setelah titik, tanda tanya, tanda seru, atau baris baru. Butuh huruf kapital otomatis.</string>
-    <string name="pref_double_space_title">Titik dengan spasi ganda</string>
-    <string name="pref_double_space_desc">Ketuk spasi dua kali untuk memasukkan titik dan spasi</string>
-    <string name="pref_auto_space_title">Spasi otomatis setelah tanda baca</string>
-    <string name="pref_auto_space_desc">Tambah spasi setelah koma, tanda seru, dan tanda tanya. Titik hanya sebelum huruf kapital.</string>
     <string name="gesture_space_title">Geser spasi untuk kursor</string>
     <string name="gesture_space_desc">Tahan spasi, lalu geser kiri atau kanan</string>
     <string name="gesture_select_title">Shift + hapus untuk blok</string>
