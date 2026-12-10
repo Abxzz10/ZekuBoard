@@ -44,6 +44,9 @@ class PreferencesActivity : AppCompatActivity() {
     // Baris "Pilih suara tombol" di halaman Feedback Typing: deskripsinya menampilkan nama paket aktif.
     private var rowSoundPackage: View? = null
 
+    // Kartu paket suara di halaman Sound Typing: dipakai untuk perbarui tanda centang saat pilihan berubah.
+    private val soundPackageChecks = mutableListOf<Pair<String, View>>()
+
     private val vibrator: Vibrator? by lazy { createVibrator() }
 
     // Activity yang sama dipakai untuk empat halaman: Preferences Typing, Tools Keyboard,
@@ -51,6 +54,7 @@ class PreferencesActivity : AppCompatActivity() {
     private var toolsPage = false
     private var downloadsPage = false
     private var feedbackPage = false
+    private var soundTypingPage = false
 
     // Status tiap bahasa di Paket Unduhan: 0 belum diunduh, 1 mengunduh, 2 terunduh, 3 gagal.
     private val dlState = HashMap<String, Int>()
@@ -62,6 +66,7 @@ class PreferencesActivity : AppCompatActivity() {
         toolsPage = intent.getStringExtra(EXTRA_PAGE) == PAGE_TOOLS
         downloadsPage = intent.getStringExtra(EXTRA_PAGE) == PAGE_DOWNLOADS
         feedbackPage = intent.getStringExtra(EXTRA_PAGE) == PAGE_FEEDBACK
+        soundTypingPage = intent.getStringExtra(EXTRA_PAGE) == PAGE_SOUND_TYPING
         setContentView(R.layout.activity_preferences)
         applySystemBars()
 
@@ -71,6 +76,7 @@ class PreferencesActivity : AppCompatActivity() {
                     toolsPage -> R.string.title_tools
                     downloadsPage -> R.string.title_downloads
                     feedbackPage -> R.string.title_feedback
+                    soundTypingPage -> R.string.title_sound_typing
                     else -> R.string.title_preferences
                 }
             )
@@ -80,6 +86,7 @@ class PreferencesActivity : AppCompatActivity() {
             toolsPage -> buildToolsPage()
             downloadsPage -> buildDownloadsPage()
             feedbackPage -> buildFeedbackPage()
+            soundTypingPage -> buildSoundTypingPage()
             else -> buildPage()
         }
     }
@@ -265,7 +272,12 @@ class PreferencesActivity : AppCompatActivity() {
 
         val packageRow = addAction(
             soundCard, R.string.pref_sound_package_title, R.string.pref_sound_package_desc
-        ) { showSoundPackageDialog() }
+        ) {
+            startActivity(
+                Intent(this, PreferencesActivity::class.java)
+                    .putExtra(EXTRA_PAGE, PAGE_SOUND_TYPING)
+            )
+        }
         rowSoundPackage = packageRow
         refreshSoundPackageDesc()
     }
@@ -277,23 +289,22 @@ class PreferencesActivity : AppCompatActivity() {
         row.findViewById<TextView>(R.id.prefDesc).text = getString(pkg.nameRes)
     }
 
-    /** Dialog pemilih paket suara tombol, gaya pemilih nada dering: tiap paket punya tombol Uji coba. */
-    private fun showSoundPackageDialog() {
-        val list = layoutInflater.inflate(R.layout.dialog_sound_packages, null) as LinearLayout
-        val dialog = AlertDialog.Builder(this)
-            .setTitle(R.string.dialog_sound_package_title)
-            .setView(list)
-            .setNegativeButton(R.string.btn_cancel, null)
-            .create()
-
+    /**
+     * Halaman Sound Typing: tiap paket suara tampil sebagai kartu sendiri (gaya kartu Getar),
+     * dengan tombol Uji coba berupa ikon di posisi yang sama seperti saklar (kanan). Ketuk
+     * kartu untuk memilih paket; ketuk ikon Uji coba untuk membuka kartu percobaan ketik.
+     */
+    private fun buildSoundTypingPage() {
+        soundPackageChecks.clear()
         for (pkg in SoundPackages.ALL) {
-            val row = layoutInflater.inflate(R.layout.item_sound_package, list, false)
+            val card = newCard()
+            val row = layoutInflater.inflate(R.layout.item_sound_package, card, false)
             row.findViewById<TextView>(R.id.pkgName).setText(pkg.nameRes)
             row.findViewById<TextView>(R.id.pkgDesc).setText(pkg.descRes)
+            soundPackageChecks += pkg.id to row.findViewById(R.id.pkgCheck)
             row.setOnClickListener {
                 prefs.soundPackage = pkg.id
-                refreshSoundPackageDesc()
-                dialog.dismiss()
+                updateSoundPackageChecks()
             }
             row.findViewById<View>(R.id.pkgTest).setOnClickListener {
                 startActivity(
@@ -301,11 +312,17 @@ class PreferencesActivity : AppCompatActivity() {
                         .putExtra(TestTypeActivity.EXTRA_PACKAGE_ID, pkg.id)
                 )
             }
-            if (list.childCount > 0) addDivider(list)
-            list.addView(row)
+            card.addView(row)
         }
+        updateSoundPackageChecks()
+    }
 
-        dialog.show()
+    /** Perbarui tanda centang di semua kartu paket suara sesuai pilihan yang baru tersimpan. */
+    private fun updateSoundPackageChecks() {
+        val active = prefs.soundPackage
+        for ((id, check) in soundPackageChecks) {
+            check.visibility = if (id == active) View.VISIBLE else View.GONE
+        }
     }
 
     // ------------------------------------------------------------ Pembuat baris
@@ -564,6 +581,8 @@ class PreferencesActivity : AppCompatActivity() {
         // Izin foto bisa diberi atau dicabut di luar layar ini: samakan saklar screenshot
         // (saklarnya hanya ada di halaman Tools Keyboard).
         swClipShots?.isChecked = prefs.clipScreenshots && ScreenshotStore.hasPermission(this)
+        // Nama paket bisa berubah di halaman Sound Typing lalu kembali ke sini (tombol back).
+        if (feedbackPage) refreshSoundPackageDesc()
     }
 
     private fun confirmClearClipboard() {
@@ -674,5 +693,8 @@ class PreferencesActivity : AppCompatActivity() {
 
         /** Isi: [PAGE_FEEDBACK] untuk halaman Feedback Typing (getar dan suara tombol). */
         const val PAGE_FEEDBACK = "feedback"
+
+        /** Isi: [PAGE_SOUND_TYPING] untuk halaman Sound Typing (pilih paket suara tombol). */
+        const val PAGE_SOUND_TYPING = "sound_typing"
     }
 }

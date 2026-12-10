@@ -73,10 +73,11 @@
     <string name="sec_sound">Suara</string>
     <string name="pref_sound_package_title">Pilih suara tombol</string>
     <string name="pref_sound_package_desc">Ganti bunyi spasi, hapus, dan tombol lain sekaligus</string>
-    <string name="dialog_sound_package_title">Pilih Suara Tombol</string>
+    <string name="title_sound_typing">Sound Typing</string>
     <string name="sound_pkg_default_title">Bawaan</string>
     <string name="sound_pkg_default_desc">Ikuti suara sentuh di pengaturan HP</string>
     <string name="btn_test">Uji coba</string>
+    <string name="btn_use">Gunakan</string>
     <string name="test_type_title">Uji Coba Suara</string>
     <string name="test_type_desc">Ketik di sini untuk mendengar suaranya</string>
     <string name="test_type_hint">Coba ketik di sini…</string>

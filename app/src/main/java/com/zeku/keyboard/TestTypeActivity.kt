@@ -29,6 +29,11 @@ class TestTypeActivity : AppCompatActivity() {
 
         findViewById<View>(R.id.testRoot).setOnClickListener { finish() }
         findViewById<View>(R.id.testClose).setOnClickListener { finish() }
+        findViewById<View>(R.id.testUse).setOnClickListener {
+            // "Gunakan": jadikan paket yang sedang diuji sebagai pilihan tetap, lalu tutup.
+            Prefs(this).soundPackage = packageId
+            finish()
+        }
         findViewById<EditText>(R.id.testInput).requestFocus()
     }
 

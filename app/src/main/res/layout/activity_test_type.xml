@@ -72,7 +72,17 @@
                 style="@style/ZekuBtn"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="@string/btn_close" />
+                android:background="@drawable/bg_btn_done"
+                android:text="@string/btn_close"
+                android:textColor="@color/fg" />
+
+            <TextView
+                android:id="@+id/testUse"
+                style="@style/ZekuBtn"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="10dp"
+                android:text="@string/btn_use" />
         </LinearLayout>
     </LinearLayout>
 </FrameLayout>

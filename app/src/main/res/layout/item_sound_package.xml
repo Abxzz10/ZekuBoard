@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Baris satu paket suara tombol di dialog pemilih (gaya pemilih nada dering).
-     Ketuk area kiri = pilih paket ini; tombol Uji coba di kanan buka kartu percobaan ketik. -->
+<!-- Satu kartu paket suara di halaman Sound Typing. Ketuk area kiri (judul/deskripsi) untuk
+     memilih paket ini; ikon Uji coba di kanan (posisi sama seperti saklar) buka kartu
+     percobaan ketik tanpa ikut memilih paketnya. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
@@ -17,11 +18,28 @@
         android:layout_weight="1"
         android:orientation="vertical">
 
-        <TextView
-            android:id="@+id/pkgName"
-            style="@style/ZekuTitle"
+        <LinearLayout
             android:layout_width="wrap_content"
-            android:layout_height="wrap_content" />
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <ImageView
+                android:id="@+id/pkgCheck"
+                android:layout_width="16dp"
+                android:layout_height="16dp"
+                android:layout_marginEnd="6dp"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_kb_check"
+                android:tint="@color/fg"
+                android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/pkgName"
+                style="@style/ZekuTitle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content" />
+        </LinearLayout>
 
         <TextView
             android:id="@+id/pkgDesc"
@@ -31,13 +49,16 @@
             android:layout_marginTop="2dp" />
     </LinearLayout>
 
-    <TextView
+    <ImageView
         android:id="@+id/pkgTest"
-        style="@style/ZekuBtn"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
+        android:layout_width="40dp"
+        android:layout_height="40dp"
         android:layout_marginStart="12dp"
-        android:background="@drawable/bg_btn_done"
-        android:text="@string/btn_test"
-        android:textColor="@color/fg" />
+        android:background="?attr/selectableItemBackgroundBorderless"
+        android:clickable="true"
+        android:contentDescription="@string/btn_test"
+        android:focusable="true"
+        android:padding="8dp"
+        android:src="@drawable/ic_play"
+        android:tint="@color/fg" />
 </LinearLayout>
